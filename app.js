@@ -6,8 +6,8 @@
 ========================================== */
 
 const CONFIG = {
-  model: "gemini-2.5-flash",
-  apiBase: "https://generativelanguage.googleapis.com/v1beta/models/",
+ model: "gemini-3.5-flash-lite",
+  apibase: "https://generativelanguage.googleapis.com/v1beta/models/",
   aiStudioURL: "https://aistudio.google.com/app/apikey"
 };
 
