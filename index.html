@@ -1,421 +1,565 @@
 
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101525">
-<title>My Cloud AI Assistant</title>
-<style>
-:root{--bg:#0b1020;--panel:#151d31;--panel2:#1c2942;--text:#f4f7ff;--muted:#9eabc4;--blue:#668cff;--line:#2b3854;--green:#39d99a;--red:#ff647c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
-button,input,textarea{font:inherit}
-button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--blue);color:white;font-weight:700}
-button:disabled{opacity:.5;cursor:not-allowed}
-input,textarea{width:100%;padding:13px;border-radius:11px;border:1px solid var(--line);background:#0d1528;color:white;outline:none}
-textarea{resize:vertical;min-height:90px}
-small,.muted{color:var(--muted)}
-.hidden{display:none!important}
-#login{max-width:480px;margin:8vh auto;padding:22px}
-.logo{font-size:38px;margin-bottom:10px}
-.panel{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:18px;margin:12px 0}
-h1,h2,h3{margin-top:0}
-.primary{background:var(--blue)}
-.secondary{background:var(--panel2);border:1px solid var(--line)}
-.danger{background:#69283a}
-.row{display:flex;gap:9px;align-items:center}
-.row>*{min-width:0}
-#app{display:grid;grid-template-columns:245px 1fr;min-height:100vh}
-aside{background:#10182a;border-right:1px solid var(--line);padding:16px}
-.brand{font-size:20px;font-weight:800;margin:10px 0 24px}
-.nav{display:grid;gap:8px}
-.nav button{text-align:left;background:transparent;color:var(--muted)}
-.nav button.active,.nav button:hover{background:var(--panel2);color:white}
-main{padding:20px;max-width:1100px;width:100%;margin:auto}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
-#messages{display:flex;flex-direction:column;gap:14px;min-height:260px}
-.msg{padding:14px 16px;border-radius:15px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-.user{background:#263c70;align-self:flex-end}
-.ai{background:var(--panel2);align-self:flex-start}
-.msg img{max-width:100%;border-radius:10px}
-.composer{position:sticky;bottom:0;background:var(--bg);padding:12px 0}
-.composer textarea{min-height:65px}
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
-.tools button{padding:10px 13px}
-.status{font-size:13px;color:var(--muted);margin:10px 0}
-.good{color:var(--green)}.bad{color:var(--red)}
-.step{display:flex;gap:10px;align-items:center;margin:18px 0}
-.dot{width:32px;height:32px;border-radius:50%;background:var(--panel2);display:grid;place-items:center}
-.cardgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.cardgrid button{text-align:left;background:var(--panel2);border:1px solid var(--line);padding:18px}
-#fileLabel{font-size:13px;color:var(--muted);margin-top:8px}
-@media(max-width:700px){
-#app{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:10px}
-.brand{margin:5px 0 10px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:10px}
-main{padding:13px}.top{align-items:flex-start}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090d18">
+  <title>My Cloud AI Assistant</title>
+  <style>
+    :root {
+      --bg:#090d18; --panel:#111827; --panel2:#172235;
+      --line:#26344b; --text:#edf3ff; --muted:#91a1ba;
+      --accent:#7c6cff; --accent2:#36c8b5; --danger:#ff647c;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; background:var(--bg); color:var(--text);
+      font-family:Inter,system-ui,Arial,sans-serif; min-height:100vh;
+    }
+    button,input,textarea,select { font:inherit; }
+    button { cursor:pointer; }
+    .hidden { display:none!important; }
+    .screen { min-height:100vh; }
+    .center {
+      min-height:100vh; display:grid; place-items:center;
+      padding:22px;
+    }
+    .auth-card {
+      width:min(100%,480px); padding:30px; border:1px solid var(--line);
+      background:linear-gradient(145deg,#151e30,#0f1726);
+      border-radius:22px; box-shadow:0 25px 80px #0008;
+    }
+    .logo {
+      width:52px;height:52px;border-radius:16px;display:grid;
+      place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      font-size:25px;font-weight:900;margin-bottom:18px;
+    }
+    h1,h2,h3,p { margin-top:0; }
+    h1 { font-size:27px; margin-bottom:8px; }
+    .muted { color:var(--muted); line-height:1.55; }
+    .field { margin:18px 0; }
+    label { display:block; margin-bottom:8px; font-size:13px;color:#cbd7eb; }
+    input,textarea,select {
+      width:100%; padding:13px 14px; color:var(--text);
+      background:#0b1321; border:1px solid var(--line);
+      border-radius:11px; outline:none;
+    }
+    input:focus,textarea:focus,select:focus { border-color:var(--accent); }
+    textarea { resize:vertical; min-height:100px; }
+    .btn {
+      border:0; border-radius:11px; padding:12px 16px;
+      color:white; background:var(--accent); font-weight:700;
+    }
+    .btn:hover { filter:brightness(1.12); }
+    .btn:disabled { opacity:.55;cursor:not-allowed; }
+    .btn.secondary { background:#25334a; }
+    .btn.ghost { background:transparent;border:1px solid var(--line); }
+    .btn.danger { background:#8d3045; }
+    .btn.full { width:100%; }
+    .row { display:flex;gap:10px;align-items:center; }
+    .row > * { min-width:0; }
+    .status { font-size:13px;min-height:20px;margin-top:10px;color:var(--muted); }
+    .status.good { color:var(--accent2); }
+    .status.bad { color:var(--danger); }
+    .app { min-height:100vh;display:flex; }
+    aside {
+      width:245px;flex-shrink:0;background:#0d1422;
+      border-right:1px solid var(--line);padding:20px 14px;
+      display:flex;flex-direction:column;
+    }
+    .brand { display:flex;align-items:center;gap:11px;padding:0 8px 22px; }
+    .brand .logo { width:39px;height:39px;font-size:18px;margin:0;border-radius:12px; }
+    .brand strong { display:block;font-size:14px; }
+    .brand small { color:var(--muted); }
+    .nav-title { color:#71819b;font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:14px 10px 8px; }
+    .nav-btn {
+      width:100%;display:flex;gap:11px;align-items:center;text-align:left;
+      padding:12px;border:0;border-radius:10px;background:transparent;
+      color:#b8c6dc;margin:2px 0;
+    }
+    .nav-btn.active,.nav-btn:hover { background:#202b42;color:white; }
+    .side-bottom { margin-top:auto; }
+    main { flex:1;min-width:0;display:flex;flex-direction:column; }
+    .topbar {
+      min-height:65px;border-bottom:1px solid var(--line);
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 22px;gap:12px;
+    }
+    .topbar h2 { font-size:17px;margin:0; }
+    .content { padding:24px;max-width:1100px;width:100%;margin:0 auto; }
+    .welcome {
+      padding:27px;border:1px solid var(--line);border-radius:18px;
+      background:linear-gradient(120deg,#1c2540,#142b36);
+      margin-bottom:20px;
+    }
+    .welcome h1 { font-size:clamp(23px,4vw,34px); }
+    .cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px; }
+    .card {
+      background:var(--panel);border:1px solid var(--line);
+      border-radius:15px;padding:18px;
+    }
+    .card .emoji { font-size:25px;margin-bottom:12px; }
+    .card h3 { font-size:15px;margin-bottom:7px; }
+    .card p { color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:13px; }
+    .chat-layout { display:flex;flex-direction:column;height:calc(100vh - 66px); }
+    .messages { flex:1;overflow-y:auto;padding:22px; }
+    .message { display:flex;margin:0 auto 17px;max-width:850px;gap:10px; }
+    .avatar {
+      width:32px;height:32px;border-radius:10px;display:grid;
+      place-items:center;background:#26344d;flex-shrink:0;font-size:14px;
+    }
+    .bubble {
+      max-width:calc(100% - 40px);padding:13px 15px;border-radius:13px;
+      background:var(--panel2);line-height:1.65;overflow-wrap:anywhere;
+      white-space:pre-wrap;
+    }
+    .message.user .bubble { background:#302b62; }
+    .composer-wrap { border-top:1px solid var(--line);padding:14px 20px 18px; }
+    .composer { max-width:850px;margin:auto; }
+    .composer textarea { min-height:55px;max-height:180px; }
+    .composer-actions { display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px; }
+    .small { font-size:12px;color:var(--muted); }
+    .stepbar { display:flex;gap:8px;margin:20px 0; }
+    .stepdot { flex:1;height:5px;background:#26344b;border-radius:8px; }
+    .stepdot.done { background:var(--accent2); }
+    .setup-card { max-width:600px;width:100%; }
+    .filebox {
+      border:1px dashed #53627c;padding:22px;border-radius:13px;
+      text-align:center;background:#0d1625;margin:15px 0;
+    }
+    .history-item {
+      display:flex;justify-content:space-between;align-items:center;
+      gap:8px;padding:10px;border-bottom:1px solid var(--line);
+    }
+    .history-item button { background:none;border:0;color:var(--text);text-align:left; }
+    pre {
+      background:#080d16;padding:14px;border-radius:10px;overflow:auto;
+      border:1px solid var(--line);white-space:pre-wrap;
+    }
+    .mobile-menu { display:none; }
+    @media(max-width:760px) {
+      aside {
+        position:fixed;z-index:10;left:-260px;top:0;bottom:0;
+        transition:left .2s;box-shadow:20px 0 50px #0008;
+      }
+      aside.open { left:0; }
+      .mobile-menu { display:inline-flex; }
+      .content { padding:15px; }
+      .topbar { padding:12px 15px; }
+      .messages { padding:14px; }
+      .composer-wrap { padding:12px; }
+      .auth-card { padding:23px; }
+    }
+  </style>
 </head>
 <body>
 
-<section id="login">
- <div class="logo">☁️</div>
- <h1>My Cloud AI Assistant</h1>
- <p class="muted">आपका अपना AI workspace</p>
- <div class="panel">
-  <h3>🔐 Gemini API Login</h3>
-  <label for="apiKey">अपनी Gemini API Key डालें</label>
-  <div class="row" style="margin-top:9px">
-   <input id="apiKey" type="password" placeholder="Paste API Key here">
-   <button class="secondary" id="toggleKey">Show</button>
+<!-- LOGIN -->
+<section id="loginScreen" class="screen center">
+  <div class="auth-card">
+    <div class="logo">✦</div>
+    <h1>My Cloud AI Assistant</h1>
+    <p class="muted">Connect your Gemini API key to start using your AI assistant.</p>
+
+    <div class="field">
+      <label for="apiKey">Gemini API Key</label>
+      <div class="row">
+        <input id="apiKey" type="password" placeholder="Enter your Gemini API key" autocomplete="off">
+        <button class="btn secondary" id="toggleKey" type="button">Show</button>
+      </div>
+    </div>
+
+    <button class="btn full" id="testKey">Test API Connection</button>
+    <div id="loginStatus" class="status"></div>
+    <button class="btn full hidden" id="continueLogin" style="margin-top:12px">Continue</button>
+    <p class="small" style="margin-top:20px">
+      Get an API key from
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:#a99fff">Google AI Studio</a>.
+    </p>
+    <p class="small">Do not share your API key or publish it in a public repository.</p>
   </div>
-  <div class="tools">
-   <button id="testKey">🔌 Test Connection</button>
-   <button id="continue" disabled>Continue →</button>
-  </div>
-  <p id="loginStatus" class="status">पहले API Key टेस्ट करें।</p>
-  <small>API Key इस पेज की मेमोरी में रखी जाएगी। पेज बंद करने पर दोबारा डालनी होगी। सार्वजनिक वेबसाइट पर यह तरीका सुरक्षित नहीं है।</small>
- </div>
- <p class="muted">API Key बनाने के लिए <a style="color:#8eacff" href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a> खोलें।</p>
 </section>
 
-<section id="setup" class="hidden" style="max-width:650px;margin:6vh auto;padding:18px">
- <h1>⚙️ Welcome Setup</h1>
- <div class="step"><span class="dot" id="stepDot">1</span><b id="stepTitle">Step 1: आपका नाम</b></div>
- <div class="panel">
-  <div id="stepContent"></div>
-  <div class="tools">
-   <button class="secondary" id="backStep">← Back</button>
-   <button id="nextStep">Next →</button>
+<!-- SETUP -->
+<section id="setupScreen" class="screen center hidden">
+  <div class="auth-card setup-card">
+    <div class="logo">✦</div>
+    <p class="small">INITIAL CONFIGURATION</p>
+    <h1 id="setupTitle">Welcome to your assistant</h1>
+    <div class="stepbar">
+      <div class="stepdot done" id="dot1"></div>
+      <div class="stepdot" id="dot2"></div>
+      <div class="stepdot" id="dot3"></div>
+    </div>
+    <p class="muted" id="setupDescription">Let's configure your assistant.</p>
+    <div id="setupFields"></div>
+    <div class="row" style="margin-top:20px">
+      <button class="btn secondary" id="setupBack">Back</button>
+      <button class="btn" id="setupNext" style="flex:1">Next</button>
+    </div>
+    <div id="setupStatus" class="status"></div>
   </div>
- </div>
 </section>
 
-<div id="app" class="hidden">
- <aside>
-  <div class="brand">☁️ My Cloud AI</div>
-  <div class="nav">
-   <button class="active" data-page="chat">💬 AI Chat</button>
-   <button data-page="coding">💻 Coding</button>
-   <button data-page="files">📁 Files</button>
-   <button data-page="media">🖼️ Media Analysis</button>
-   <button data-page="memory">🧠 Memory</button>
-   <button data-page="settings">⚙️ Settings</button>
-  </div>
-  <p class="status" id="sideStatus">● Connected</p>
-  <button class="danger" id="logout" style="width:100%">Log out</button>
- </aside>
-
- <main>
-  <div class="top">
-   <div><h2 id="pageTitle">💬 AI Chat</h2><small id="welcomeText">आपका AI तैयार है।</small></div>
-   <button class="secondary" id="newChat">＋ New Chat</button>
-  </div>
-
-  <section id="chatPage">
-   <div class="panel">
-    <div id="messages">
-     <div class="msg ai">नमस्ते! मैं आपका AI Assistant हूँ। मुझसे सवाल पूछें, कोड लिखवाएँ या फाइल समझवाएँ।</div>
+<!-- MAIN APP -->
+<section id="appScreen" class="app hidden">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div><strong>My Cloud AI</strong><small>Assistant Workspace</small></div>
     </div>
-   </div>
-   <div class="composer">
-    <textarea id="prompt" placeholder="यहाँ अपना सवाल लिखें..."></textarea>
-    <div class="tools">
-     <button id="send">➤ Send</button>
-     <button class="secondary" id="attach">📎 Attach File</button>
-     <button class="secondary" id="clearChat">🧹 Clear</button>
-     <input type="file" id="fileInput" class="hidden" accept="image/*,audio/*,video/*,.pdf,.txt,.md,.csv">
+
+    <div class="nav-title">Workspace</div>
+    <button class="nav-btn active" data-page="home">⌂ <span>Home</span></button>
+    <button class="nav-btn" data-page="chat">✦ <span>AI Chat</span></button>
+    <button class="nav-btn" data-page="coding">⌘ <span>Coding Assistant</span></button>
+    <button class="nav-btn" data-page="files">▤ <span>File Assistant</span></button>
+    <button class="nav-btn" data-page="history">◷ <span>Chat History</span></button>
+
+    <div class="nav-title">Account</div>
+    <button class="nav-btn" data-page="settings">⚙ <span>Settings</span></button>
+    <div class="side-bottom">
+      <button class="nav-btn" id="logoutButton">↪ <span>Disconnect</span></button>
     </div>
-    <div id="fileLabel">कोई फाइल नहीं चुनी गई।</div>
-   </div>
-  </section>
+  </aside>
 
-  <section id="codingPage" class="hidden">
-   <div class="panel">
-    <h3>💻 Coding Assistant</h3>
-    <p class="muted">कोड लिखवाएँ, bugs ठीक करवाएँ या अपने प्रोजेक्ट की योजना बनाएँ।</p>
-    <textarea id="codingPrompt" placeholder="उदाहरण: मेरे लिए एक responsive login page का पूरा HTML CSS JavaScript code लिखो।"></textarea>
-    <div class="tools"><button id="runCoding">Generate Code</button></div>
-   </div>
-   <div id="codingResult" class="panel hidden"></div>
-  </section>
-
-  <section id="filesPage" class="hidden">
-   <div class="panel">
-    <h3>📁 File Assistant</h3>
-    <p>फाइल चुनें, फिर AI Chat में उसके बारे में सवाल पूछें।</p>
-    <button id="fileChoose">Choose File</button>
-    <p id="fileInfo" class="status">कोई फाइल नहीं चुनी गई।</p>
-   </div>
-  </section>
-
-  <section id="mediaPage" class="hidden">
-   <div class="panel">
-    <h3>🖼️ Image / Audio / Video Analysis</h3>
-    <p class="muted">फाइल चुनें और AI से उसका विश्लेषण करवाएँ। सपोर्ट API की file size और model limitations पर निर्भर है।</p>
-    <button id="mediaChoose">Choose Media</button>
-    <textarea id="mediaPrompt" placeholder="इस इमेज/वीडियो/ऑडियो में क्या है? विस्तार से समझाओ।"></textarea>
-    <button id="analyzeMedia">Analyze with Gemini</button>
-   </div>
-   <div id="mediaResult" class="panel hidden"></div>
-  </section>
-
-  <section id="memoryPage" class="hidden">
-   <div class="panel">
-    <h3>🧠 My Memory</h3>
-    <p class="muted">यह नोट्स आपके इसी ब्राउज़र में सेव होंगे। इन्हें Gemini को संदर्भ के रूप में भेजा जा सकता है।</p>
-    <textarea id="memoryText" placeholder="अपनी पसंद, प्रोजेक्ट या जरूरी नोट्स यहाँ लिखें..."></textarea>
-    <button id="saveMemory">Save Memory</button>
-    <p id="memoryStatus" class="status"></p>
-   </div>
-  </section>
-
-  <section id="settingsPage" class="hidden">
-   <div class="panel">
-    <h3>⚙️ Settings</h3>
-    <p>Model: <b>gemini-3-flash-preview</b></p>
-    <p>API Status: <span class="good">Connected for this session</span></p>
-    <label>Assistant response style</label>
-    <select id="styleSelect" style="width:100%;padding:12px;background:#0d1528;color:white;border:1px solid var(--line);border-radius:10px">
-     <option value="clear and helpful">Clear and helpful</option>
-     <option value="detailed and technical">Detailed and technical</option>
-     <option value="short and simple">Short and simple</option>
-    </select>
-    <p class="status">अपनी API Key किसी के साथ शेयर न करें।</p>
-   </div>
-  </section>
- </main>
-</div>
+  <main>
+    <header class="topbar">
+      <div class="row">
+        <button class="btn secondary mobile-menu" id="menuButton">☰</button>
+        <h2 id="pageTitle">Home</h2>
+      </div>
+      <div class="row">
+        <span class="small" id="connectionLabel">● Connected</span>
+        <button class="btn ghost" id="newChatTop">+ New Chat</button>
+      </div>
+    </header>
+    <div id="pageContent" style="min-height:0;flex:1"></div>
+  </main>
+</section>
 
 <script>
-const MODEL = "gemini-3-flash-preview";
-const API = "https://generativelanguage.googleapis.com/v1beta/models/";
+"use strict";
+
+/* ---------------- CONFIGURATION ---------------- */
+
+const CONFIG = {
+  model: "gemini-3.8-flash",
+  apiBase: "https://generativelanguage.googleapis.com/v1beta/models/",
+  maxFileBytes: 15 * 1024 * 1024,
+  maxHistoryMessages: 16
+};
+
+const SYSTEM_INSTRUCTIONS = `
+You are My Cloud AI Assistant, a helpful, accurate, capable general-purpose AI.
+IMPORTANT LANGUAGE RULE:
+Detect the language and script of the user's latest message.
+Reply in that same language and script. If the user writes Urdu, reply in Urdu script.
+If the user writes Hindi, reply in Devanagari. If English, reply in English.
+If the user writes Hinglish or mixed language, naturally match that style.
+The application interface itself is English.
+Be clear, practical, honest, and helpful.
+Never claim you performed an action that you did not perform.
+For coding tasks, provide complete, runnable code when requested.
+Explain errors and limitations honestly.
+`;
+
+/* ---------------- APP STATE ---------------- */
+
 let apiKey = "";
 let setupStep = 1;
-let userName = "Friend";
+let currentPage = "home";
+let currentChat = [];
+let chatHistory = loadJSON("mca_history", []);
 let selectedFile = null;
-let history = [];
-let currentPage = "chat";
+let userSettings = loadJSON("mca_settings", {
+  assistantName: "My Assistant",
+  responseStyle: "Helpful and clear",
+  model: CONFIG.model
+});
+let isBusy = false;
 
 const $ = id => document.getElementById(id);
 
-function status(id,msg,good=false){
- $(id).textContent=msg;
- $(id).className="status "+(good?"good":"bad");
-}
-
-$("toggleKey").onclick=()=>{
- const el=$("apiKey");
- el.type=el.type==="password"?"text":"password";
- $("toggleKey").textContent=el.type==="password"?"Show":"Hide";
-};
-
-async function callGemini(contents, systemText="You are a helpful AI assistant."){
- const response=await fetch(API+MODEL+":generateContent?key="+encodeURIComponent(apiKey),{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({
-   systemInstruction:{parts:[{text:systemText}]},
-   contents:contents,
-   generationConfig:{temperature:0.7,maxOutputTokens:8192}
-  })
- });
- const data=await response.json();
- if(!response.ok){
-  throw new Error(data.error?.message || "API request failed ("+response.status+")");
- }
- const answer=data.candidates?.[0]?.content?.parts
-  ?.filter(p=>p.text).map(p=>p.text).join("\n");
- if(!answer) throw new Error("Gemini ने कोई text response नहीं दिया।");
- return answer;
-}
-
-$("testKey").onclick=async()=>{
- const key=$("apiKey").value.trim();
- if(!key){status("loginStatus","पहले API Key डालें।");return;}
- $("testKey").disabled=true;
- status("loginStatus","Connecting to Gemini...");
- try{
-  apiKey=key;
-  const result=await callGemini([{role:"user",parts:[{text:"Reply with exactly: CONNECTION SUCCESS"}]}],
-   "You are a connection test. Reply exactly as requested.");
-  status("loginStatus","✓ Connected: "+result,true);
-  $("continue").disabled=false;
- }catch(e){
-  apiKey="";
-  $("continue").disabled=true;
-  status("loginStatus","Connection error: "+e.message);
- }finally{$("testKey").disabled=false;}
-};
-
-$("continue").onclick=()=>{
- $("login").classList.add("hidden");
- $("setup").classList.remove("hidden");
- renderSetup();
-};
-
-function renderSetup(){
- const steps=[
-  {title:"Step 1: आपका नाम",html:'<p>आपको किस नाम से बुलाएँ?</p><input id="nameInput" placeholder="अपना नाम लिखें" value="'+userName+'">'},
-  {title:"Step 2: आपका उपयोग",html:'<p>आप AI का इस्तेमाल किस काम के लिए करेंगे?</p><input id="purposeInput" placeholder="जैसे Coding, YouTube, Study, Business">'},
-  {title:"Step 3: भाषा और स्टाइल",html:'<p>अपनी पसंद चुनें।</p><select id="languageInput" style="width:100%;padding:12px;background:#0d1528;color:white;border-radius:10px"><option>Hindi</option><option>English</option><option>Urdu</option><option>Hinglish</option></select>'}
- ];
- const s=steps[setupStep-1];
- $("stepDot").textContent=setupStep;
- $("stepTitle").textContent=s.title;
- $("stepContent").innerHTML=s.html;
- $("backStep").disabled=setupStep===1;
- $("nextStep").textContent=setupStep===3?"Finish ✓":"Next →";
-}
-$("backStep").onclick=()=>{if(setupStep>1){setupStep--;renderSetup();}};
-$("nextStep").onclick=()=>{
- if(setupStep===1){userName=$("nameInput").value.trim()||"Friend";}
- if(setupStep===2){localStorage.setItem("aiPurpose",$("purposeInput").value.trim());}
- if(setupStep===3){
-  localStorage.setItem("aiLanguage",$("languageInput").value);
-  $("setup").classList.add("hidden");
-  $("app").classList.remove("hidden");
-  $("welcomeText").textContent="Welcome, "+userName+". आपका AI तैयार है।";
-  return;
- }
- setupStep++;renderSetup();
-};
-
-function showPage(page){
- currentPage=page;
- const pages=["chat","coding","files","media","memory","settings"];
- pages.forEach(p=>$(p+"Page").classList.toggle("hidden",p!==page));
- document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- const titles={chat:"💬 AI Chat",coding:"💻 Coding Assistant",files:"📁 Files",media:"🖼️ Media Analysis",memory:"🧠 Memory",settings:"⚙️ Settings"};
- $("pageTitle").textContent=titles[page];
-}
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-
-function addMessage(text,who="ai"){
- const div=document.createElement("div");
- div.className="msg "+who;
- div.textContent=text;
- $("messages").appendChild(div);
- $("messages").scrollTop=$("messages").scrollHeight;
- return div;
-}
-function fileToBase64(file){
- return new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(reader.result.split(",")[1]);
-  reader.onerror=()=>reject(new Error("फाइल पढ़ी नहीं जा सकी।"));
-  reader.readAsDataURL(file);
- });
-}
-function makeParts(text,file){
- const parts=[];
- if(text)parts.push({text});
- if(file){
-  if(file.size>18*1024*1024)throw new Error("इस single-file demo में 18 MB से छोटी फाइल चुनें।");
-  if(file.type.startsWith("image/")||file.type.startsWith("audio/")||
-     file.type.startsWith("video/")||file.type==="application/pdf"){
-   return fileToBase64(file).then(b64=>{
-    parts.push({inline_data:{mime_type:file.type,data:b64}});
-    return parts;
-   });
+function loadJSON(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
   }
-  if(file.type.startsWith("text/")||/\.(txt|md|csv)$/i.test(file.name)){
-   return file.text().then(t=>{parts.push({text:"\nFile content ("+file.name+"):\n"+t});return parts;});
-  }
-  throw new Error("यह फाइल प्रकार सपोर्ट नहीं है। Image, audio, video, PDF, TXT, MD या CSV चुनें।");
- }
- return Promise.resolve(parts);
+}
+function saveJSON(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+function showScreen(id) {
+  ["loginScreen","setupScreen","appScreen"].forEach(x => $(x).classList.add("hidden"));
+  $(id).classList.remove("hidden");
+}
+function setStatus(id, message, type="") {
+  const el = $(id);
+  el.textContent = message;
+  el.className = "status " + type;
+}
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+function saveHistory() {
+  if (!currentChat.length) return;
+  const record = {
+    id: Date.now(),
+    title: (currentChat.find(m => m.role === "user")?.text || "New Chat").slice(0,60),
+    date: new Date().toLocaleString(),
+    messages: currentChat
+  };
+  chatHistory.unshift(record);
+  chatHistory = chatHistory.slice(0,50);
+  saveJSON("mca_history", chatHistory);
+}
+function startNewChat() {
+  if (currentChat.length) saveHistory();
+  currentChat = [];
+  selectedFile = null;
+  if (currentPage === "chat") renderChat();
+  else openPage("chat");
 }
 
-async function sendChat(){
- const text=$("prompt").value.trim();
- if(!text&&!selectedFile)return;
- $("send").disabled=true;
- addMessage((text||"इस फाइल का विश्लेषण करें")+(selectedFile?"\n📎 "+selectedFile.name:""),"user");
- $("prompt").value="";
- const loading=addMessage("Gemini सोच रहा है...","ai");
- try{
-  const parts=await makeParts(text,selectedFile);
-  const memory=localStorage.getItem("aiMemory")||"";
-  const system="You are My Cloud AI Assistant. User name: "+userName+
-   ". Preferred language: "+(localStorage.getItem("aiLanguage")||"Hindi")+
-   ". User purpose: "+(localStorage.getItem("aiPurpose")||"General")+
-   ". Response style: "+$("styleSelect").value+
-   ". User memory notes: "+memory+
-   ". Be accurate. If you cannot do an action, explain the limitation honestly.";
-  const contents=[...history,{role:"user",parts}];
-  const answer=await callGemini(contents,system);
-  loading.textContent=answer;
-  history.push({role:"user",parts:[{text:text||"Please analyze the attached file."}]});
-  history.push({role:"model",parts:[{text:answer}]});
-  if(history.length>20)history=history.slice(-20);
-  selectedFile=null;
-  $("fileLabel").textContent="कोई फाइल नहीं चुनी गई।";
-  $("fileInput").value="";
- }catch(e){loading.textContent="Error: "+e.message;}
- finally{$("send").disabled=false;}
+/* ---------------- GEMINI API ---------------- */
+
+async function callGemini(contents, options={}) {
+  if (!apiKey) throw new Error("API key is missing. Connect your Gemini API key first.");
+
+  const model = options.model || userSettings.model || CONFIG.model;
+  const url = CONFIG.apiBase + encodeURIComponent(model) + ":generateContent";
+
+  const body = {
+    systemInstruction: {
+      parts: [{ text: SYSTEM_INSTRUCTIONS + "\nAssistant response style: " + userSettings.responseStyle }]
+    },
+    contents,
+    generationConfig: {
+      temperature: options.temperature ?? 0.7,
+      maxOutputTokens: options.maxOutputTokens || 8192
+    }
+  };
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const message = data?.error?.message || `API request failed (${response.status})`;
+    throw new Error(message);
+  }
+
+  const answer = (data.candidates?.[0]?.content?.parts || [])
+    .map(part => part.text || "")
+    .join("\n").trim();
+
+  if (!answer) {
+    const reason = data.candidates?.[0]?.finishReason || "No response";
+    throw new Error("The model returned no text. Status: " + reason);
+  }
+  return answer;
 }
-$("send").onclick=sendChat;
-$("prompt").addEventListener("keydown",e=>{
- if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat();}
+
+async function testConnection(key) {
+  const response = await fetch(
+    CONFIG.apiBase + encodeURIComponent(CONFIG.model) + ":generateContent",
+    {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-goog-api-key":key
+      },
+      body:JSON.stringify({
+        contents:[{role:"user",parts:[{text:"Reply with exactly: CONNECTION OK"}]}],
+        generationConfig:{maxOutputTokens:30}
+      })
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || "Connection failed: " + response.status);
+  return true;
+}
+
+/* ---------------- LOGIN ---------------- */
+
+$("toggleKey").addEventListener("click", () => {
+  const field = $("apiKey");
+  field.type = field.type === "password" ? "text" : "password";
+  $("toggleKey").textContent = field.type === "password" ? "Show" : "Hide";
 });
-$("attach").onclick=()=>$("fileInput").click();
-$("fileInput").onchange=e=>{
- selectedFile=e.target.files[0]||null;
- $("fileLabel").textContent=selectedFile?"Selected: "+selectedFile.name:"कोई फाइल नहीं चुनी गई।";
- $("fileInfo").textContent=selectedFile?selectedFile.name:"कोई फाइल नहीं चुनी गई।";
-};
-$("clearChat").onclick=()=>{
- history=[];
- $("messages").innerHTML='<div class="msg ai">नई बातचीत शुरू हो गई। पूछिए, मैं तैयार हूँ।</div>';
-};
-$("newChat").onclick=()=>$("clearChat").click();
 
-$("runCoding").onclick=async()=>{
- const prompt=$("codingPrompt").value.trim();
- if(!prompt)return;
- $("runCoding").disabled=true;
- $("codingResult").classList.remove("hidden");
- $("codingResult").textContent="Code तैयार हो रहा है...";
- try{
-  const answer=await callGemini([{role:"user",parts:[{text:
-   "Act as an expert software engineer. Solve this coding task. Give complete working code, explain filenames and setup steps, mention security limitations. Task:\n"+prompt
-  }]}],"You are a senior full-stack developer. Write correct, complete and secure code.");
-  $("codingResult").textContent=answer;
- }catch(e){$("codingResult").textContent="Error: "+e.message;}
- finally{$("runCoding").disabled=false;}
+$("testKey").addEventListener("click", async () => {
+  const key = $("apiKey").value.trim();
+  if (!key) {
+    setStatus("loginStatus","Please enter your Gemini API key.","bad");
+    return;
+  }
+  $("testKey").disabled = true;
+  $("testKey").textContent = "Testing connection...";
+  $("continueLogin").classList.add("hidden");
+  try {
+    await testConnection(key);
+    apiKey = key;
+    setStatus("loginStatus","Connection successful. Gemini API is ready.","good");
+    $("continueLogin").classList.remove("hidden");
+  } catch (error) {
+    apiKey = "";
+    setStatus("loginStatus",error.message,"bad");
+  } finally {
+    $("testKey").disabled = false;
+    $("testKey").textContent = "Test API Connection";
+  }
+});
+
+$("continueLogin").addEventListener("click", () => {
+  showScreen("setupScreen");
+  renderSetup();
+});
+
+/* ---------------- SETUP WIZARD ---------------- */
+
+function renderSetup() {
+  const steps = [
+    {
+      title:"Welcome to your assistant",
+      description:"Step 1 of 3: Give your AI assistant a name.",
+      html:`
+        <div class="field">
+          <label for="assistantNameInput">Assistant Name</label>
+          <input id="assistantNameInput" value="${escapeHTML(userSettings.assistantName)}" placeholder="My Assistant">
+        </div>`
+    },
+    {
+      title:"Choose your response style",
+      description:"Step 2 of 3: Choose how your assistant should communicate.",
+      html:`
+        <div class="field">
+          <label for="styleInput">Response Style</label>
+          <select id="styleInput">
+            <option>Helpful and clear</option>
+            <option>Detailed and educational</option>
+            <option>Short and direct</option>
+            <option>Professional</option>
+            <option>Creative and friendly</option>
+          </select>
+        </div>`
+    },
+    {
+      title:"Ready to launch",
+      description:"Step 3 of 3: Your basic assistant setup is complete.",
+      html:`
+        <div class="card">
+          <h3>Workspace ready</h3>
+          <p>Your Gemini API connection has been tested. You can now open your workspace and start chatting.</p>
+          <p class="small">You can change your preferences later in Settings.</p>
+        </div>`
+    }
+  ];
+
+  const step = steps[setupStep-1];
+  $("setupTitle").textContent = step.title;
+  $("setupDescription").textContent = step.description;
+  $("setupFields").innerHTML = step.html;
+
+  if (setupStep === 2) $("styleInput").value = userSettings.responseStyle;
+
+  for (let i=1;i<=3;i++) {
+    $("dot"+i).classList.toggle("done",i<=setupStep);
+  }
+  $("setupBack").disabled = setupStep === 1;
+  $("setupNext").textContent = setupStep === 3 ? "Open My Assistant" : "Next";
+  setStatus("setupStatus","");
+}
+
+$("setupBack").addEventListener("click", () => {
+  if (setupStep > 1) {
+    setupStep--;
+    renderSetup();
+  }
+});
+
+$("setupNext").addEventListener("click", () => {
+  if (setupStep === 1) {
+    const name = $("assistantNameInput").value.trim();
+    if (!name) return setStatus("setupStatus","Please enter an assistant name.","bad");
+    userSettings.assistantName = name;
+  }
+  if (setupStep === 2) {
+    userSettings.responseStyle = $("styleInput").value;
+  }
+  if (setupStep < 3) {
+    setupStep++;
+    renderSetup();
+  } else {
+    saveJSON("mca_settings",userSettings);
+    showScreen("appScreen");
+    openPage("home");
+  }
+});
+
+/* ---------------- NAVIGATION ---------------- */
+
+const pageNames = {
+  home:"Home",
+  chat:"AI Chat",
+  coding:"Coding Assistant",
+  files:"File Assistant",
+  history:"Chat History",
+  settings:"Settings"
 };
 
-$("fileChoose").onclick=()=>$("fileInput").click();
-$("mediaChoose").onclick=()=>$("fileInput").click();
-$("analyzeMedia").onclick=async()=>{
- if(!selectedFile){$("mediaResult").classList.remove("hidden");$("mediaResult").textContent="पहले ऊपर Attach File से फाइल चुनें।";return;}
- $("mediaResult").classList.remove("hidden");
- $("mediaResult").textContent="Analyzing...";
- try{
-  const parts=await makeParts($("mediaPrompt").value||"इस फाइल का विस्तार से विश्लेषण करो।",selectedFile);
-  const answer=await callGemini([{role:"user",parts}],
-   "You are a multimodal analysis assistant. Describe only what you can actually infer from the supplied media.");
-  $("mediaResult").textContent=answer;
- }catch(e){$("mediaResult").textContent="Error: "+e.message;}
-};
-$("saveMemory").onclick=()=>{
- localStorage.setItem("aiMemory",$("memoryText").value);
- status("memoryStatus","Memory notes saved in this browser.",true);
-};
-$("memoryText").value=localStorage.getItem("aiMemory")||"";
-$("logout").onclick=()=>{
- apiKey="";
- history=[];
- selectedFile=null;
- $("app").classList.add("hidden");
- $("setup").classList.add("hidden");
- $("login").classList.remove("hidden");
- $("apiKey").value="";
- $("continue").disabled=true;
- status("loginStatus","Logged out. API Key memory cleared.");
-};
-</script>
-</body>
-</html>
+document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
+  button.addEventListener("click", () => openPage(button.dataset.page));
+});
+
+$("menuButton").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("newChatTop").addEventListener("click", startNewChat);
+
+function openPage(page) {
+  currentPage = page;
+  $("pageTitle").textContent = pageNames[page] || "Workspace";
+  document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
+    button.classList.toggle("active",button.dataset.page === page);
+  });
+  $("sidebar").classList.remove("open");
+
+  if (page === "home") renderHome();
+  if (page === "chat") renderChat();
+  if (page === "coding") renderCoding();
+  if (page === "files") renderFiles();
+  if (page === "history") renderHistory();
+  if (page === "settings") renderSettings();
+}
+
+/* ---------------- HOME ---------------- */
+
+function renderHome() {
+  $("pageContent").innerHTML = `
+    <div class="content">
+      <div class="welcome">
+        <p class="small">YOUR AI WORKSPACE</p>
+        <h1>Welcome to ${escapeHTML(userSettings.assistantName)}</h1>
+        <p class="muted">Your AI workspace is connected and ready. Ask questions, write code, or analyze your files.</p>
+        <button class="btn" id="homeStartChat">Start a conversation →</button>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="emoji">✦</div><h3>AI Chat</h3>
+          <p>Ask questions and get answers in your preferred language.</p>
+          <button class="btn secondary" data-open="chat">Open Chat</button>
+        </div>
+        <div class="card">
+          <div class="emoji">⌘</div>
