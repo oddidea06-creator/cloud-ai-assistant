@@ -4,204 +4,184 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080d1a">
-<title>My Cloud AI Assistant</title>
-
+<title>My Cloud AI Assistant Setup</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{
-font-family:Arial,sans-serif;
-background:#080d1a;color:#fff;
-min-height:100vh;display:flex;
-align-items:center;justify-content:center;
-padding:20px
-}
-.card{
-width:100%;max-width:430px;
-background:#111a2b;border:1px solid #243552;
-border-radius:24px;padding:28px;
-box-shadow:0 20px 60px #0008
-}
-.logo{
-width:65px;height:65px;border-radius:20px;
-background:linear-gradient(135deg,#3987ff,#8a5cff);
-display:grid;place-items:center;
-font-size:32px;margin:0 auto 20px
-}
-h1{text-align:center;font-size:25px;margin-bottom:12px}
-.sub{
-text-align:center;color:#a7b7d1;
-font-size:14px;line-height:1.6;margin-bottom:25px
-}
-label{display:block;font-size:14px;margin-bottom:9px}
-.field{position:relative}
-input{
-width:100%;padding:15px;
-background:#080f1d;color:white;
-border:1px solid #334763;border-radius:12px;
-font-size:15px;outline:none;margin-bottom:14px
-}
-input:focus{border-color:#659aff}
-.show{
-position:absolute;right:12px;top:13px;
-background:none;color:#8cb4ff;
-border:0;cursor:pointer
-}
-button{
-width:100%;padding:15px;border:0;
-border-radius:12px;margin-top:10px;
-background:linear-gradient(135deg,#3987ff,#7655ec);
-color:white;font-weight:bold;font-size:16px;
-cursor:pointer
-}
-.secondary{background:#1c2b43}
-.status{
-text-align:center;color:#9aacc7;
-font-size:13px;line-height:1.5;margin-top:15px
-}
-.error{color:#ff8888}
-.hidden{display:none!important}
-.progress{display:flex;justify-content:space-between;margin-bottom:25px}
-.dot{
-width:35px;height:35px;border-radius:50%;
-background:#263650;display:grid;place-items:center
-}
-.dot.active{background:#3987ff}
-.step{display:none}
-.step.active{display:block}
-.chat{
-height:230px;overflow:auto;background:#080f1d;
-padding:15px;border-radius:12px;
-white-space:pre-wrap;line-height:1.6;margin-bottom:15px
-}
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial;padding:20px}
+main{max-width:430px;margin:40px auto;background:#1b293b;padding:25px;border-radius:18px}
+h1,h2{text-align:center}
+input,button{width:100%;padding:14px;margin:10px 0;border-radius:10px}
+input{background:#0d1624;color:white;border:1px solid #456}
+button{background:#3979ed;color:white;border:0;font-weight:bold}
+.secondary{background:#34445b}
+.hidden{display:none}
+.status{color:#aabbd0;text-align:center}
+.error{color:#ff7979}
+.success{color:#6bffa7}
 </style>
 </head>
-
 <body>
-<div class="card">
+<main>
 
-<section id="welcome">
-<div class="logo">✦</div>
+<section id="login">
 <h1>My Cloud AI Assistant</h1>
-<p class="sub">Your personal AI assistant.<br>Let's get your assistant ready.</p>
-
-<label for="apiKey">Gemini API Key</label>
-<div class="field">
-<input id="apiKey" type="password"
-placeholder="Paste your Gemini API Key"
-autocomplete="off">
-<button class="show" type="button" onclick="toggleKey()">Show</button>
-</div>
-
-<button onclick="startSetup()">Continue →</button>
-<p id="welcomeStatus" class="status">
-Enter your API key to begin setup.
-</p>
+<p class="status">Enter your Gemini API Key to connect.</p>
+<input id="apiKey" type="password" placeholder="Gemini API Key">
+<button onclick="toggleKey()">Show / Hide Key</button>
+<button onclick="validateKey()">Connect & Continue</button>
+<p id="loginStatus" class="status"></p>
 </section>
 
 <section id="setup" class="hidden">
-<div class="progress">
-<div class="dot active" id="dot1">1</div>
-<div class="dot" id="dot2">2</div>
-<div class="dot" id="dot3">3</div>
-</div>
-
-<div class="step active" id="step1">
-<h1>Step 1</h1>
-<p class="sub">API Key Setup</p>
-<p class="status">Your key is entered. Real API validation will be added in the connection phase.</p>
-<button onclick="goStep(2)">Next →</button>
-</div>
-
-<div class="step" id="step2">
-<h1>Step 2</h1>
-<p class="sub">Personalize Your Assistant</p>
-<label for="assistantName">Assistant Name</label>
-<input id="assistantName" value="My Cloud AI Assistant">
-<label for="language">Language</label>
-<input id="language" value="English">
-<button onclick="goStep(3)">Next →</button>
-<button class="secondary" onclick="goStep(1)">← Back</button>
-</div>
-
-<div class="step" id="step3">
-<h1>Step 3</h1>
-<p class="sub">Setup Complete</p>
-<p class="status">Your interface setup is ready. Finish to open the assistant.</p>
-<button onclick="finishSetup()">Finish Setup ✓</button>
-<button class="secondary" onclick="goStep(2)">← Back</button>
-</div>
+<h2 id="stepTitle">Setup Step 1</h2>
+<p id="stepText" class="status"></p>
+<button id="nextButton" onclick="nextStep()">Next</button>
+<button class="secondary" onclick="previousStep()">Back</button>
+<p id="stepStatus" class="status"></p>
 </section>
 
 <section id="assistant" class="hidden">
-<div class="logo">✦</div>
-<h1 id="title">My Cloud AI Assistant</h1>
-<p class="sub">Assistant Dashboard</p>
-<div class="chat" id="chat">Welcome! Your assistant interface is ready.\n\nGemini connection is not active yet.</div>
-<input id="message" placeholder="Type your message...">
-<button onclick="sendMessage()">Send →</button>
-<button class="secondary" onclick="resetApp()">Reset Setup</button>
-<p class="status" id="chatStatus">AI connection pending.</p>
+<h1>My Cloud AI Assistant</h1>
+<p class="status">Connected to Gemini</p>
+<div id="chat"></div>
+<input id="message" placeholder="Ask Gemini something">
+<button onclick="sendMessage()">Send</button>
+<button class="secondary" onclick="resetSetup()">Reset Setup</button>
+<p id="chatStatus" class="status"></p>
 </section>
 
-</div>
+</main>
 
 <script>
+const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+let apiKey = "";
+let step = 1;
+
+const stepDescriptions = [
+"Step 1: API connection verified.",
+"Step 2: Assistant configuration.",
+"Step 3: Complete your setup."
+];
+
 function toggleKey(){
-const input=document.getElementById("apiKey");
-const btn=document.querySelector(".show");
-input.type=input.type==="password"?"text":"password";
-btn.textContent=input.type==="password"?"Show":"Hide";
+const input = document.getElementById("apiKey");
+input.type = input.type === "password" ? "text" : "password";
 }
 
-function startSetup(){
-const key=document.getElementById("apiKey").value.trim();
-const status=document.getElementById("welcomeStatus");
+async function validateKey(){
+apiKey = document.getElementById("apiKey").value.trim();
+const status = document.getElementById("loginStatus");
 
-if(!key){
-status.textContent="Please enter your Gemini API Key.";
-status.className="status error";
+if(!apiKey){
+status.textContent = "Please enter your API Key.";
+status.className = "status error";
 return;
 }
 
-if(key.length<20){
-status.textContent="This key looks too short. Check it and try again.";
-status.className="status error";
-return;
+status.textContent = "Testing Gemini connection...";
+status.className = "status";
+
+try{
+const response = await fetch(API_URL + "?key=" + encodeURIComponent(apiKey),{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+contents:[{parts:[{text:"Reply with the word CONNECTED"}]}]
+})
+});
+
+const data = await response.json();
+
+if(!response.ok){
+throw new Error(data.error?.message || "API connection failed");
 }
 
-document.getElementById("welcome").classList.add("hidden");
+status.textContent = "Gemini connection successful!";
+status.className = "status success";
+
+document.getElementById("login").classList.add("hidden");
 document.getElementById("setup").classList.remove("hidden");
-goStep(1);
+step = 1;
+showStep();
+
+}catch(error){
+status.textContent = "Connection error: " + error.message;
+status.className = "status error";
+}
 }
 
-function goStep(n){
-document.querySelectorAll(".step").forEach(e=>e.classList.remove("active"));
-document.getElementById("step"+n).classList.add("active");
-document.querySelectorAll(".dot").forEach(e=>e.classList.remove("active"));
-document.getElementById("dot"+n).classList.add("active");
+function showStep(){
+document.getElementById("stepTitle").textContent = "Setup Step " + step;
+document.getElementById("stepText").textContent = stepDescriptions[step-1];
+document.getElementById("stepStatus").textContent = "";
+
+document.getElementById("nextButton").textContent =
+step === 3 ? "Finish Setup" : "Next";
 }
 
-function finishSetup(){
-const name=document.getElementById("assistantName").value.trim();
+function nextStep(){
+if(step < 3){
+step++;
+showStep();
+}else{
+localStorage.setItem("assistantSetupComplete","true");
 document.getElementById("setup").classList.add("hidden");
 document.getElementById("assistant").classList.remove("hidden");
-document.getElementById("title").textContent=name||"My Cloud AI Assistant";
+}
 }
 
-function sendMessage(){
-const input=document.getElementById("message");
-const msg=input.value.trim();
-if(!msg)return;
-document.getElementById("chat").textContent+="\n\nYou: "+msg+"\n\nAssistant: Gemini API connection is not configured yet.";
-input.value="";
-}
-
-function resetApp(){
-document.getElementById("assistant").classList.add("hidden");
+function previousStep(){
+if(step > 1){
+step--;
+showStep();
+}else{
 document.getElementById("setup").classList.add("hidden");
-document.getElementById("welcome").classList.remove("hidden");
-document.getElementById("apiKey").value="";
+document.getElementById("login").classList.remove("hidden");
+}
+}
+
+async function sendMessage(){
+const message = document.getElementById("message").value.trim();
+const status = document.getElementById("chatStatus");
+
+if(!message)return;
+
+document.getElementById("chat").textContent += "\nYou: " + message;
+document.getElementById("message").value = "";
+status.textContent = "Gemini is thinking...";
+
+try{
+const response = await fetch(API_URL + "?key=" + encodeURIComponent(apiKey),{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+contents:[{parts:[{text:message}]}]
+})
+});
+
+const data = await response.json();
+
+if(!response.ok){
+throw new Error(data.error?.message || "Gemini request failed");
+}
+
+const answer = data.candidates?.[0]?.content?.parts?.[0]?.text || "No answer received.";
+
+document.getElementById("chat").textContent += "\nAssistant: " + answer;
+status.textContent = "Response received.";
+
+}catch(error){
+status.textContent = "Error: " + error.message;
+}
+}
+
+function resetSetup(){
+localStorage.removeItem("assistantSetupComplete");
+apiKey = "";
+document.getElementById("assistant").classList.add("hidden");
+document.getElementById("login").classList.remove("hidden");
+document.getElementById("apiKey").value = "";
 }
 </script>
 </body>
