@@ -1,3 +1,4 @@
+
 "use strict";
 
 /* ==========================================
@@ -6,8 +7,8 @@
 ========================================== */
 
 const CONFIG = {
- model: "gemini-3.5-flash-lite",
-  apibase: "https://generativelanguage.googleapis.com/v1beta/models/",
+  model: "gemini-3.5-flash-lite",
+  apiBase: "https://generativelanguage.googleapis.com/v1beta/models/",
   aiStudioURL: "https://aistudio.google.com/app/apikey"
 };
 
@@ -57,8 +58,12 @@ function saveSettings() {
 function loadSettings() {
   try {
     const saved = localStorage.getItem("my_ai_settings");
+
     if (saved) {
-      userSettings = { ...userSettings, ...JSON.parse(saved) };
+      userSettings = {
+        ...userSettings,
+        ...JSON.parse(saved)
+      };
     }
   } catch (error) {
     console.error("Settings loading failed:", error);
@@ -74,7 +79,10 @@ function showScreen(screenId) {
   });
 
   const target = $(screenId);
-  if (target) target.classList.remove("hidden");
+
+  if (target) {
+    target.classList.remove("hidden");
+  }
 }
 
 function setStatus(id, message, type = "") {
@@ -95,15 +103,24 @@ async function testGeminiConnection(key) {
 
   const response = await fetch(url, {
     method: "POST",
+
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": key
     },
+
     body: JSON.stringify({
-      contents: [{
-        role: "user",
-        parts: [{ text: "Reply with exactly: CONNECTION OK" }]
-      }],
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: "Reply with exactly: CONNECTION OK"
+            }
+          ]
+        }
+      ],
+
       generationConfig: {
         maxOutputTokens: 30
       }
@@ -114,7 +131,8 @@ async function testGeminiConnection(key) {
 
   if (!response.ok) {
     throw new Error(
-      data?.error?.message || "Connection failed: " + response.status
+      data?.error?.message ||
+      "Connection failed: " + response.status
     );
   }
 
@@ -144,6 +162,7 @@ function initializeLogin() {
 
   toggleButton.onclick = () => {
     const showing = keyInput.type === "text";
+
     keyInput.type = showing ? "password" : "text";
     toggleButton.textContent = showing ? "Show" : "Hide";
   };
@@ -152,7 +171,11 @@ function initializeLogin() {
     const key = keyInput.value.trim();
 
     if (!key) {
-      setStatus("loginStatus", "Please enter your Gemini API key.", "bad");
+      setStatus(
+        "loginStatus",
+        "Please enter your Gemini API key.",
+        "bad"
+      );
       return;
     }
 
@@ -162,6 +185,7 @@ function initializeLogin() {
 
     try {
       await testGeminiConnection(key);
+
       apiKey = key;
 
       setStatus(
@@ -171,9 +195,11 @@ function initializeLogin() {
       );
 
       continueButton.classList.remove("hidden");
+
     } catch (error) {
       apiKey = "";
       setStatus("loginStatus", error.message, "bad");
+
     } finally {
       testButton.disabled = false;
       testButton.textContent = "Test API Connection";
@@ -199,12 +225,14 @@ function renderSetup() {
           <label>Your Name</label>
           <input id="userNameInput" placeholder="Enter your name">
         </div>
+
         <div class="field">
           <label>Assistant Name</label>
           <input id="assistantNameInput" placeholder="Enter assistant name">
         </div>
       `
     },
+
     {
       title: "Language & Communication",
       description: "Choose how your assistant communicates.",
@@ -219,6 +247,7 @@ function renderSetup() {
             <option>Hinglish</option>
           </select>
         </div>
+
         <div class="field">
           <label>Response Style</label>
           <select id="styleInput">
@@ -231,6 +260,7 @@ function renderSetup() {
         </div>
       `
     },
+
     {
       title: "Assistant Personality",
       description: "Configure your assistant's personality.",
@@ -244,6 +274,7 @@ function renderSetup() {
             <option>Analytical</option>
           </select>
         </div>
+
         <div class="field">
           <label>Memory</label>
           <select id="memoryInput">
@@ -253,6 +284,7 @@ function renderSetup() {
         </div>
       `
     },
+
     {
       title: "Ready to Launch",
       description: "Your assistant configuration is complete.",
@@ -289,15 +321,21 @@ function renderSetup() {
 
   for (let i = 1; i <= 4; i++) {
     const dot = $("dot" + i);
-    if (dot) dot.classList.toggle("done", i <= setupStep);
+
+    if (dot) {
+      dot.classList.toggle("done", i <= setupStep);
+    }
   }
 
   $("setupBack").disabled = setupStep === 1;
+
   $("setupNext").textContent =
     setupStep === 4 ? "Launch My Assistant" : "Continue";
 
   setStatus("setupStatus", "");
 }
+
+/* SAVE SETUP DATA */
 
 function saveCurrentStep() {
   if (setupStep === 1) {
@@ -319,11 +357,14 @@ function saveCurrentStep() {
 
   if (setupStep === 3) {
     userSettings.personality = $("personalityInput").value;
-    userSettings.memoryEnabled = $("memoryInput").value === "true";
+    userSettings.memoryEnabled =
+      $("memoryInput").value === "true";
   }
 
   saveSettings();
 }
+
+/* SETUP BUTTONS */
 
 function initializeSetup() {
   $("setupBack").onclick = () => {
@@ -339,11 +380,13 @@ function initializeSetup() {
         saveCurrentStep();
         setupStep++;
         renderSetup();
+
       } else {
         saveSettings();
         showScreen("appScreen");
         openPage("home");
       }
+
     } catch (error) {
       setStatus("setupStatus", error.message, "bad");
     }
@@ -397,6 +440,7 @@ function openPage(page) {
         <h1>Welcome, ${escapeHTML(userSettings.userName)}!</h1>
         <p>Your personal AI workspace is ready.</p>
       </div>
+
       <div class="grid">
         ${feature("✧", "AI Chat", "Talk with your personal assistant.", "chat")}
         ${feature("⌘", "Coding Assistant", "Get help with programming.", "coding")}
@@ -406,6 +450,7 @@ function openPage(page) {
         ${feature("⚙", "Settings", "Configure your assistant.", "settings")}
       </div>
     `;
+
   } else if (page === "settings") {
     content.innerHTML = `
       <div class="placeholder">
@@ -419,11 +464,13 @@ function openPage(page) {
         <button class="btn" id="editSetup">Edit Setup</button>
       </div>
     `;
+
     $("editSetup").onclick = () => {
       setupStep = 1;
       showScreen("setupScreen");
       renderSetup();
     };
+
   } else {
     const descriptions = {
       chat: "Your AI conversation workspace will be connected next.",
@@ -472,7 +519,9 @@ function escapeHTML(value) {
 
 function initializeNavigation() {
   document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
-    button.addEventListener("click", () => openPage(button.dataset.page));
+    button.addEventListener("click", () => {
+      openPage(button.dataset.page);
+    });
   });
 
   $("menuButton").onclick = () => {
@@ -484,8 +533,10 @@ function initializeNavigation() {
   $("logoutButton").onclick = () => {
     apiKey = "";
     $("apiKey").value = "";
+
     setStatus("loginStatus", "You have been logged out.");
     $("continueLogin").classList.add("hidden");
+
     showScreen("loginScreen");
   };
 }
@@ -497,6 +548,7 @@ function initializeAgent01() {
   initializeLogin();
   initializeSetup();
   initializeNavigation();
+
   showScreen("loginScreen");
 
   console.log("Agent 01 — Main Assistant initialized.");
