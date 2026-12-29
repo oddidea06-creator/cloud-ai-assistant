@@ -7934,3 +7934,56 @@ if (document.readyState === 'loading') {
     startMy2DWorld();
 
 }
+
+
+/* ==========================================
+   MY 2D WORLD — CHAT FORM & BUTTON FIX
+========================================== */
+
+(function () {
+  function connectChatForm() {
+    const form = document.getElementById("chatForm");
+    const input = document.getElementById("chatInput");
+    const sendButton = document.getElementById("sendButton");
+
+    if (!form || !input || !sendButton) {
+      console.error("Chat elements missing:", {
+        form: !!form,
+        input: !!input,
+        sendButton: !!sendButton
+      });
+      return;
+    }
+
+    if (form.dataset.chatConnected === "true") return;
+    form.dataset.chatConnected = "true";
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      if (typeof step8HandleSend === "function") {
+        step8HandleSend();
+      } else if (typeof step8SendMessage === "function") {
+        const message = input.value.trim();
+        if (message) step8SendMessage(message);
+      } else {
+        console.error("Chat send function not found.");
+      }
+    });
+
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    console.log("My 2D World chat form connected.");
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", connectChatForm);
+  } else {
+    connectChatForm();
+  }
+})();
