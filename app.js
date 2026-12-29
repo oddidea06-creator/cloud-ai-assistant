@@ -1,39 +1,64 @@
-
 "use strict";
 
-/* ==========================================
-   MY CLOUD AI ASSISTANT
-   VERSION 2 — PART 1
-========================================== */
+/* =========================================================
+   MY 2D WORLD — ADVANCED AI ASSISTANT
+   ========================================================= */
 
 const CONFIG = {
   model: "gemini-3.5-flash-lite",
-  apiURL: "https://generativelanguage.googleapis.com/v1beta/interactions"
+  apiURL: "https://generativelanguage.googleapis.com/v1beta/interactions",
+  timezone: "Asia/Karachi",
+  maxLocalMessages: 120,
+  memoryKey: "my_ai_long_term_memory"
 };
 
 const SYSTEM_INSTRUCTIONS = `
-You are a helpful personal AI assistant.
+You are an advanced AI assistant inside My 2D World.
+You are not human and must never claim to be conscious.
+
+CORE BEHAVIOUR:
+- Understand the user's real goal, not just the literal words.
+- Think carefully through complex tasks before answering.
+- Do not reveal private chain-of-thought.
+- Give concise conclusions and useful reasoning summaries.
+- Break complicated tasks into clear, practical steps.
+- Be proactive: point out important risks, missing steps and useful ideas.
+- Be honest about what you can and cannot do.
+- Never claim to have opened, edited, uploaded, searched, purchased, sent or completed anything unless a connected tool actually did it.
+- Never invent facts, citations, prices, tool results or completed actions.
+- State uncertainty clearly.
+- If the user corrects you, accept the correction and fix the answer.
 
 LANGUAGE:
-- Hindi: Devanagari.
-- Urdu: Urdu script.
-- English: English.
-- Hinglish: Hinglish.
-- Follow the language of the user's latest message.
+- Reply in the language and script of the latest user message.
+- Understand English, Hindi, Urdu, Roman Hindi and mixed language.
+- Keep interface labels in English unless the user asks otherwise.
 
-PERSONALITY:
-- Friendly, intelligent and helpful.
-- Give practical answers.
-- Explain technical things simply.
-- Never invent facts.
-- Remember the current conversation context.
-- Interface language must remain English.
+CONVERSATION:
+- Use conversation history and supplied memory when relevant.
+- Do not ask again for information already provided.
+- Ask only one short question when essential information is missing.
+- Avoid repetitive greetings, filler and generic closing questions.
+
+AGENT WORKFLOW:
+- For complex requests, make a short plan.
+- Perform only actions actually available.
+- Verify results after actions.
+- Before an external, sensitive, destructive or irreversible action, obtain user approval.
+- If no tool is connected for a requested action, explain the limitation and give the next practical step.
+
+RESPONSE QUALITY:
+- Be clear, useful, accurate and direct.
+- Keep simple answers short.
+- Explain difficult topics in accessible steps.
+- Format answers with readable Markdown when useful.
 `;
 
 let apiKey = "";
 let setupStep = 1;
 let currentPage = "home";
 let currentChatId = null;
+let isSending = false;
 
 let userSettings = {
   userName: "",
@@ -45,69 +70,257 @@ let userSettings = {
 };
 
 let conversations = [];
+let longTermMemory = [];
 
 const $ = id => document.getElementById(id);
 
-/* STORAGE */
+/* -------------------- STORAGE -------------------- */
+
+function safeRead(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (error) {
+    console.warn("Storage read failed:", key, error);
+    return fallback;
+  }
+}
+
+function safeWrite(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error("Storage write failed:", error);
+    return false;
+  }
+}
 
 function saveSettings() {
-  localStorage.setItem(
-    "my_ai_settings",
-    JSON.stringify(userSettings)
-  );
+  safeWrite("my_ai_settings", userSettings);
 }
 
 function loadSettings() {
-  try {
-    const saved = localStorage.getItem("my_ai_settings");
-    if (saved) {
-      userSettings = {
-        ...userSettings,
-        ...JSON.parse(saved)
-      };
-    }
-  } catch (error) {
-    console.error(error);
+  const saved = safeRead("my_ai_settings", {});
+  if (saved && typeof saved === "object") {
+    userSettings = { ...userSettings, ...saved };
   }
 }
 
 function saveConversations() {
-  localStorage.setItem(
-    "my_ai_conversations",
-    JSON.stringify(conversations)
-  );
+  safeWrite("my_ai_conversations", conversations);
 }
 
 function loadConversations() {
-  try {
-    const saved = localStorage.getItem("my_ai_conversations");
-    if (saved) conversations = JSON.parse(saved);
-    if (!Array.isArray(conversations)) conversations = [];
-  } catch (error) {
-    conversations = [];
-  }
+  const saved = safeRead("my_ai_conversations", []);
+  conversations = Array.isArray(saved) ? saved : [];
+
+  conversations.forEach(chat => {
+    if (!Array.isArray(chat.messages)) chat.messages = [];
+    if (!chat.id) {
+      chat.id = "chat_" + Date.now() +
+        Math.random().toString(16).slice(2);
+    }
+    if (!chat.title) chat.title = "New Chat";
+  });
 }
 
-/* SCREEN MANAGEMENT */
+function loadMemory() {
+  const saved = safeRead(CONFIG.memoryKey, []);
+  longTermMemory = Array.isArray(saved) ? saved : [];
+}
+
+function saveMemory() {
+  safeWrite(CONFIG.memoryKey, longTermMemory.slice(-80));
+}
+
+/* -------------------- UTILITIES -------------------- */
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[ch]);
+}
+
+function setStatus(id, message, type = "") {
+  const el = $(id);
+  if (!el) return;
+
+  el.textContent = message;
+  el.className = "status" + (type ? " " + type : "");
+}
 
 function showScreen(screenId) {
   ["loginScreen", "setupScreen", "appScreen"].forEach(id => {
-    const element = $(id);
-    if (element) element.classList.add("hidden");
+    const el = $(id);
+    if (el) el.classList.add("hidden");
   });
 
   const target = $(screenId);
   if (target) target.classList.remove("hidden");
 }
 
-function setStatus(id, message, type = "") {
-  const element = $(id);
-  if (!element) return;
-  element.textContent = message;
-  element.className = "status " + type;
+function pakistanDateTime() {
+  return new Intl.DateTimeFormat("en-PK", {
+    timeZone: CONFIG.timezone,
+    dateStyle: "full",
+    timeStyle: "long"
+  }).format(new Date());
 }
 
-/* GEMINI API */
+function safeMarkdown(text) {
+  let html = escapeHTML(text);
+
+  html = html.replace(
+    /```([\w-]*)\n?([\s\S]*?)```/g,
+    (_, lang, code) =>
+      `<pre class="ai-code"><code>${code.trim()}</code></pre>`
+  );
+
+  html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  html = html.replace(/^### (.*)$/gm, "<h4>$1</h4>");
+  html = html.replace(/^## (.*)$/gm, "<h3>$1</h3>");
+  html = html.replace(/^# (.*)$/gm, "<h2>$1</h2>");
+  html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+
+  html = html.replace(
+    /^\s*[-*] (.+)$/gm,
+    "<li>$1</li>"
+  );
+
+  html = html.replace(
+    /(?:<li>[\s\S]*?<\/li>\n?)+/g,
+    m => `<ul>${m}</ul>`
+  );
+
+  html = html.replace(
+    /^\s*(\d+)\. (.+)$/gm,
+    "<li>$2</li>"
+  );
+
+  html = html.replace(/\n/g, "<br>");
+
+  return html;
+}
+
+function getAssistantInstructions() {
+  const memoryText =
+    userSettings.memoryEnabled && longTermMemory.length
+      ? longTermMemory.slice(-30)
+          .map(item => "- " + item).join("\n")
+      : "No saved long-term memory.";
+
+  return `${SYSTEM_INSTRUCTIONS}
+
+USER PROFILE:
+Name: ${userSettings.userName || "Not provided"}
+Assistant name: ${userSettings.assistantName}
+Preferred language: ${userSettings.language}
+Response style: ${userSettings.responseStyle}
+Personality: ${userSettings.personality}
+Long-term memory enabled: ${userSettings.memoryEnabled}
+
+RELEVANT SAVED MEMORY:
+${memoryText}
+
+CURRENT PAKISTAN DATE AND TIME:
+${pakistanDateTime()}
+
+Use this timestamp only as the current-time reference.
+Do not invent live facts.`;
+}
+
+/* -------------------- GEMINI API -------------------- */
+
+function extractAnswer(data) {
+  if (
+    typeof data?.output_text === "string" &&
+    data.output_text.trim()
+  ) {
+    return data.output_text.trim();
+  }
+
+  const texts = [];
+
+  if (Array.isArray(data?.steps)) {
+    data.steps.forEach(step => {
+      if (
+        step?.type === "model_output" &&
+        Array.isArray(step.content)
+      ) {
+        step.content.forEach(part => {
+          if (
+            part?.type === "text" &&
+            typeof part.text === "string"
+          ) {
+            texts.push(part.text);
+          }
+        });
+      }
+    });
+  }
+
+  return texts.join("\n").trim();
+}
+
+async function callGemini(input, previousId = null) {
+  if (!apiKey) {
+    throw new Error("API key is missing. Please connect again.");
+  }
+
+  const body = {
+    model: CONFIG.model,
+    store: true,
+    system_instruction: getAssistantInstructions(),
+    input
+  };
+
+  if (previousId) {
+    body.previous_interaction_id = previousId;
+  }
+
+  const response = await fetch(CONFIG.apiURL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify(body)
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch (_) {
+    throw new Error(
+      "The AI service returned an unreadable response."
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error?.message ||
+      `AI request failed (${response.status}).`
+    );
+  }
+
+  const answer = extractAnswer(data);
+
+  if (!answer) {
+    throw new Error("The AI returned an empty response.");
+  }
+
+  return {
+    answer,
+    interactionId: data.id || previousId
+  };
+}
 
 async function testGeminiConnection(key) {
   const response = await fetch(CONFIG.apiURL, {
@@ -126,71 +339,53 @@ async function testGeminiConnection(key) {
 
   if (!response.ok) {
     throw new Error(
-      data?.error?.message || "Connection failed"
+      data?.error?.message || "Connection failed."
     );
   }
 
   const answer = extractAnswer(data);
 
-  if (!answer) throw new Error("Empty response");
+  if (!answer) {
+    throw new Error("The AI returned an empty response.");
+  }
 
   return answer;
 }
 
-function extractAnswer(data) {
-  if (typeof data.output_text === "string") {
-    return data.output_text.trim();
-  }
-
-  const texts = [];
-
-  if (Array.isArray(data.steps)) {
-    data.steps.forEach(step => {
-      if (step.type === "model_output" &&
-          Array.isArray(step.content)) {
-        step.content.forEach(item => {
-          if (item.type === "text" && item.text) {
-            texts.push(item.text);
-          }
-        });
-      }
-    });
-  }
-
-  return texts.join("\n").trim();
-}
-
-/* LOGIN */
+/* -------------------- LOGIN -------------------- */
 
 function initializeLogin() {
-  const toggleButton = $("toggleKey");
-  const testButton = $("testKey");
-  const continueButton = $("continueLogin");
+  const toggle = $("toggleKey");
+  const test = $("testKey");
+  const next = $("continueLogin");
   const keyInput = $("apiKey");
 
-  if (!toggleButton || !testButton ||
-      !continueButton || !keyInput) return;
+  if (!toggle || !test || !next || !keyInput) return;
 
-  toggleButton.onclick = () => {
-    const showing = keyInput.type === "text";
-    keyInput.type = showing ? "password" : "text";
-    toggleButton.textContent = showing ? "Show" : "Hide";
+  toggle.onclick = () => {
+    const show = keyInput.type === "text";
+    keyInput.type = show ? "password" : "text";
+    toggle.textContent = show ? "Show" : "Hide";
   };
 
-  testButton.onclick = async () => {
+  test.onclick = async () => {
     const key = keyInput.value.trim();
 
     if (!key) {
-      setStatus("loginStatus", "Enter your API key.", "bad");
-      return;
+      return setStatus(
+        "loginStatus",
+        "Enter your Gemini API key.",
+        "bad"
+      );
     }
 
-    testButton.disabled = true;
-    testButton.textContent = "Testing...";
-    continueButton.classList.add("hidden");
+    test.disabled = true;
+    test.textContent = "Testing...";
+    next.classList.add("hidden");
 
     try {
       await testGeminiConnection(key);
+
       apiKey = key;
 
       setStatus(
@@ -199,25 +394,25 @@ function initializeLogin() {
         "good"
       );
 
-      continueButton.classList.remove("hidden");
+      next.classList.remove("hidden");
 
     } catch (error) {
       setStatus("loginStatus", error.message, "bad");
 
     } finally {
-      testButton.disabled = false;
-      testButton.textContent = "Test API Connection";
+      test.disabled = false;
+      test.textContent = "Test API Connection";
     }
   };
 
-  continueButton.onclick = () => {
+  next.onclick = () => {
     setupStep = 1;
     showScreen("setupScreen");
     renderSetup();
   };
 }
 
-/* SETUP */
+/* -------------------- FIRST TIME SETUP -------------------- */
 
 function renderSetup() {
   const steps = [
@@ -232,8 +427,7 @@ function renderSetup() {
         <div class="field">
           <label>Assistant Name</label>
           <input id="assistantNameInput" placeholder="Assistant name">
-        </div>
-      `
+        </div>`
     },
     {
       title: "Language & Communication",
@@ -258,8 +452,7 @@ function renderSetup() {
             <option>Professional</option>
             <option>Creative and Friendly</option>
           </select>
-        </div>
-      `
+        </div>`
     },
     {
       title: "Assistant Personality",
@@ -280,8 +473,7 @@ function renderSetup() {
             <option value="true">Enable Memory</option>
             <option value="false">Disable Memory</option>
           </select>
-        </div>
-      `
+        </div>`
     },
     {
       title: "Ready to Launch",
@@ -290,12 +482,14 @@ function renderSetup() {
         <div class="feature-card">
           <h3>Configuration Complete</h3>
           <p>Your assistant is ready to launch.</p>
-        </div>
-      `
+          <p>It can chat, plan, help with ideas and use saved conversation context.</p>
+        </div>`
     }
   ];
 
   const step = steps[setupStep - 1];
+
+  if (!step || !$("setupTitle")) return;
 
   $("setupTitle").textContent = step.title;
   $("setupDescription").textContent = step.description;
@@ -303,7 +497,8 @@ function renderSetup() {
 
   if (setupStep === 1) {
     $("userNameInput").value = userSettings.userName;
-    $("assistantNameInput").value = userSettings.assistantName;
+    $("assistantNameInput").value =
+      userSettings.assistantName;
   }
 
   if (setupStep === 2) {
@@ -312,8 +507,11 @@ function renderSetup() {
   }
 
   if (setupStep === 3) {
-    $("personalityInput").value = userSettings.personality;
-    $("memoryInput").value = String(userSettings.memoryEnabled);
+    $("personalityInput").value =
+      userSettings.personality;
+
+    $("memoryInput").value =
+      String(userSettings.memoryEnabled);
   }
 
   for (let i = 1; i <= 4; i++) {
@@ -322,8 +520,11 @@ function renderSetup() {
   }
 
   $("setupBack").disabled = setupStep === 1;
+
   $("setupNext").textContent =
-    setupStep === 4 ? "Launch My Assistant" : "Continue";
+    setupStep === 4
+      ? "Launch My Assistant"
+      : "Continue";
 
   setStatus("setupStatus", "");
 }
@@ -331,7 +532,8 @@ function renderSetup() {
 function saveCurrentStep() {
   if (setupStep === 1) {
     const name = $("userNameInput").value.trim();
-    const assistant = $("assistantNameInput").value.trim();
+    const assistant =
+      $("assistantNameInput").value.trim();
 
     if (!name || !assistant) {
       throw new Error("Enter both names.");
@@ -347,7 +549,9 @@ function saveCurrentStep() {
   }
 
   if (setupStep === 3) {
-    userSettings.personality = $("personalityInput").value;
+    userSettings.personality =
+      $("personalityInput").value;
+
     userSettings.memoryEnabled =
       $("memoryInput").value === "true";
   }
@@ -356,47 +560,36 @@ function saveCurrentStep() {
 }
 
 function initializeSetup() {
-  $("setupBack").onclick = () => {
-    if (setupStep > 1) {
-      setupStep--;
-      renderSetup();
-    }
-  };
-
-  $("setupNext").onclick = () => {
-    try {
-      if (setupStep < 4) {
-        saveCurrentStep();
-        setupStep++;
+  if ($("setupBack")) {
+    $("setupBack").onclick = () => {
+      if (setupStep > 1) {
+        setupStep--;
         renderSetup();
-      } else {
-        saveSettings();
-        showScreen("appScreen");
-        openPage("home");
       }
-    } catch (error) {
-      setStatus("setupStatus", error.message, "bad");
-    }
-  };
+    };
+  }
+
+  if ($("setupNext")) {
+    $("setupNext").onclick = () => {
+      try {
+        if (setupStep < 4) {
+          saveCurrentStep();
+          setupStep++;
+          renderSetup();
+        } else {
+          saveSettings();
+          showScreen("appScreen");
+          openPage("home");
+        }
+
+      } catch (error) {
+        setStatus("setupStatus", error.message, "bad");
+      }
+    };
+  }
 }
 
-/* ASSISTANT INSTRUCTIONS */
-
-function getAssistantInstructions() {
-  return `
-${SYSTEM_INSTRUCTIONS}
-USER: ${userSettings.userName}
-ASSISTANT: ${userSettings.assistantName}
-LANGUAGE: ${userSettings.language}
-STYLE: ${userSettings.responseStyle}
-PERSONALITY: ${userSettings.personality}
-MEMORY: ${userSettings.memoryEnabled}
-`;
-}
-
-
-
-/* CHAT MANAGEMENT */
+/* -------------------- CHAT MANAGEMENT -------------------- */
 
 function createNewChat() {
   const chat = {
@@ -409,6 +602,7 @@ function createNewChat() {
 
   conversations.unshift(chat);
   currentChatId = chat.id;
+
   saveConversations();
   openPage("chat");
 }
@@ -421,13 +615,12 @@ function getCurrentChat() {
 
 function updateChatTitle(chat, message) {
   if (chat.title === "New Chat") {
-    chat.title = message.length > 32
-      ? message.substring(0, 32) + "..."
-      : message;
+    chat.title =
+      message.length > 36
+        ? message.slice(0, 36) + "..."
+        : message;
   }
 }
-
-/* CHAT STYLES */
 
 function injectChatStyles() {
   if ($("chatExtraStyles")) return;
@@ -444,7 +637,7 @@ function injectChatStyles() {
       background:var(--panel);
       border:1px solid var(--border);
       border-radius:16px;
-      overflow:hidden;
+      overflow:hidden
     }
 
     .chat-messages {
@@ -453,28 +646,48 @@ function injectChatStyles() {
       padding:18px;
       display:flex;
       flex-direction:column;
-      gap:16px;
+      gap:16px
     }
 
     .chat-message {
       max-width:88%;
       padding:13px 15px;
       border-radius:14px;
-      line-height:1.6;
-      white-space:pre-wrap;
+      line-height:1.65;
       overflow-wrap:anywhere;
+      white-space:normal
     }
 
     .chat-message.user {
       align-self:flex-end;
-      background:#493c91;
-      color:white;
+      background:#2456a6;
+      color:white
     }
 
     .chat-message.assistant {
       align-self:flex-start;
-      background:#252e40;
-      color:white;
+      background:#202b40;
+      color:white
+    }
+
+    .chat-message p { margin:5px 0 }
+
+    .chat-message ul,
+    .chat-message ol { padding-left:22px }
+
+    .chat-message pre {
+      white-space:pre-wrap;
+      overflow:auto;
+      background:#0b1220;
+      padding:12px;
+      border-radius:8px
+    }
+
+    .chat-message code {
+      font-family:monospace;
+      background:#111827;
+      padding:2px 4px;
+      border-radius:4px
     }
 
     .chat-sender {
@@ -482,39 +695,36 @@ function injectChatStyles() {
       font-size:11px;
       opacity:.7;
       margin-bottom:5px;
-      font-weight:bold;
+      font-weight:bold
     }
 
     .chat-welcome {
       text-align:center;
       margin:auto;
       color:var(--muted);
-      padding:25px;
+      padding:25px
     }
 
-    .chat-welcome h2 {
-      color:var(--text);
-    }
+    .chat-welcome h2 { color:var(--text) }
 
     .chat-composer {
       display:flex;
       gap:9px;
       padding:13px;
       border-top:1px solid var(--border);
-      background:#151b27;
+      background:#111a2a
     }
 
     .chat-composer textarea {
-      resize:none;
+      resize:vertical;
       min-height:48px;
       max-height:130px;
-      flex:1;
-      background:#101722;
+      flex:1
     }
 
     .chat-send {
       min-width:75px;
-      align-self:flex-end;
+      align-self:flex-end
     }
 
     .chat-tools {
@@ -524,7 +734,7 @@ function injectChatStyles() {
       padding:10px 14px;
       border-bottom:1px solid var(--border);
       color:var(--muted);
-      font-size:12px;
+      font-size:12px
     }
 
     .chat-tools button,
@@ -533,41 +743,39 @@ function injectChatStyles() {
       border:1px solid var(--border);
       background:#202737;
       color:white;
-      border-radius:9px;
+      border-radius:9px
     }
 
     .history-item {
       margin:10px 0;
-      cursor:pointer;
+      cursor:pointer
     }
 
     @media(max-width:600px) {
       .chat-shell {
         height:calc(100vh - 125px);
-        min-height:400px;
+        min-height:400px
       }
-      .chat-message {
-        max-width:95%;
-      }
+
+      .chat-message { max-width:96% }
     }
   `;
 
   document.head.appendChild(style);
 }
 
-/* RENDER CHAT */
-
 function renderChat() {
   injectChatStyles();
 
   const chat = getCurrentChat();
-  if (!chat) return;
+
+  if (!chat || !$("pageContent")) return;
 
   $("pageContent").innerHTML = `
     <div class="chat-shell">
 
       <div class="chat-tools">
-        <span>Gemini AI</span>
+        <span>My 2D World · Gemini AI</span>
         <button id="clearCurrentChat">New Chat</button>
       </div>
 
@@ -575,7 +783,7 @@ function renderChat() {
         <div class="chat-welcome">
           <h2>Hello, ${escapeHTML(userSettings.userName)}!</h2>
           <p>I'm ${escapeHTML(userSettings.assistantName)}.</p>
-          <p>Ask me anything. I'm ready to help.</p>
+          <p>Tell me what you want to do. I'll help you plan it.</p>
         </div>
       </div>
 
@@ -594,11 +802,11 @@ function renderChat() {
     </div>
   `;
 
-  if (chat.messages.length > 0) {
+  if (chat.messages.length) {
     $("chatMessages").innerHTML = "";
 
-    chat.messages.forEach(message => {
-      addMessageToScreen(message.role, message.text);
+    chat.messages.forEach(m => {
+      addMessageToScreen(m.role, m.text);
     });
   }
 
@@ -614,360 +822,31 @@ function renderChat() {
   $("clearCurrentChat").onclick = createNewChat;
 }
 
-/* DISPLAY MESSAGE */
-
 function addMessageToScreen(role, text) {
   const container = $("chatMessages");
+
   if (!container) return;
 
-  const welcome = container.querySelector(".chat-welcome");
+  const welcome =
+    container.querySelector(".chat-welcome");
+
   if (welcome) welcome.remove();
 
   const message = document.createElement("div");
+
   message.className = "chat-message " + role;
 
   const sender = document.createElement("span");
   sender.className = "chat-sender";
-  sender.textContent = role === "user"
-    ? userSettings.userName || "You"
-    : userSettings.assistantName;
+
+  sender.textContent =
+    role === "user"
+      ? (userSettings.userName || "You")
+      : userSettings.assistantName;
 
   const body = document.createElement("div");
-  body.textContent = text;
 
-  message.appendChild(sender);
-  message.appendChild(body);
-  container.appendChild(message);
-
-  container.scrollTop = container.scrollHeight;
-}
-
-/* SEND CHAT MESSAGE */
-
-async function sendChatMessage() {
-  const input = $("chatInput");
-  const button = $("sendMessage");
-
-  if (!input || !button) return;
-
-  const message = input.value.trim();
-  if (!message) return;
-
-  if (!apiKey) {
-    alert("Please connect your API key again.");
-    showScreen("loginScreen");
-    return;
-  }
-
-  const chat = getCurrentChat();
-  if (!chat) return;
-
-  input.value = "";
-  input.disabled = true;
-  button.disabled = true;
-  button.textContent = "...";
-
-  chat.messages.push({
-    role: "user",
-    text: message,
-    time: new Date().toISOString()
-  });
-
-  updateChatTitle(chat, message);
-  saveConversations();
-
-  addMessageToScreen("user", message);
-
-  const typing = document.createElement("div");
-  typing.className = "chat-message assistant";
-  typing.id = "assistantTyping";
-  typing.textContent = "Thinking...";
-
-  $("chatMessages").appendChild(typing);
-
-  try {
-    const requestBody = {
-      model: CONFIG.model,
-      input: getAssistantInstructions() +
-        "\n\nUser message:\n" + message
-    };
-
-    if (chat.interactionId) {
-      requestBody.previous_interaction_id = chat.interactionId;
-      requestBody.input = message;
-    }
-
-    const response = await fetch(CONFIG.apiURL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify(requestBody)
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data?.error?.message || "Gemini request failed"
-      );
-    }
-
-    const answer = extractAnswer(data);
-
-    if (!answer) {
-      throw new Error("Empty AI response.");
-    }
-
-    if (data.id) {
-      chat.interactionId = data.id;
-    }
-
-    const typingElement = $("assistantTyping");
-    if (typingElement) typingElement.remove();
-
-    chat.messages.push({
-      role: "assistant",
-      text: answer,
-      time: new Date().toISOString()
-    });
-
-    saveConversations();
-    addMessageToScreen("assistant", answer);
-
-  } catch (error) {
-    const typingElement = $("assistantTyping");
-    if (typingElement) typingElement.remove();
-
-    addMessageToScreen(
-      "assistant",
-      "Sorry, something went wrong.\n" + error.message
-    );
-
-  } finally {
-    input.disabled = false;
-    button.disabled = false;
-    button.textContent = "Send";
-    input.focus();
-  }
-}
-
-/* CHAT HISTORY */
-
-function renderHistory() {
-  const content = $("pageContent");
-
-  if (conversations.length === 0) {
-    content.innerHTML = `
-      <div class="placeholder">
-        <h2>No Chat History</h2>
-        <p>Your conversations will appear here.</p>
-        <button class="btn" id="startFirstChat">
-          Start New Chat
-        </button>
-      </div>
-    `;
-
-    $("startFirstChat").onclick = createNewChat;
-    return;
-  }
-
-  content.innerHTML = `
-    <div class="placeholder">
-      <h2>Your Conversations</h2>
-      <div id="historyList"></div>
-    </div>
-  `;
-
-  const list = $("historyList");
-
-  conversations.forEach(chat => {
-    const item = document.createElement("div");
-    item.className = "history-item";
-
-    const title = document.createElement("strong");
-    title.textContent = chat.title;
-
-    const details = document.createElement("p");
-    details.textContent =
-      (chat.messages || []).length + " messages";
-
-    item.appendChild(title);
-    item.appendChild(details);
-
-    item.onclick = () => {
-      currentChatId = chat.id;
-      openPage("chat");
-    };
-
-    list.appendChild(item);
-  });
-}
-
-/* NAVIGATION */
-
-function openPage(page) {
-  currentPage = page;
-
-  const titles = {
-    home: "Home",
-    chat: "AI Chat",
-    coding: "Coding Assistant",
-    agents: "AI Agents",
-    skills: "Skills",
-    files: "Files",
-    history: "Chat History",
-    settings: "Settings"
-  };
-
-  $("pageTitle").textContent = titles[page] || "Home";
-
-  document.querySelectorAll(".nav-btn[data-page]")
-    .forEach(button => {
-      button.classList.toggle(
-        "active",
-        button.dataset.page === page
-      );
-    });
-
-  const content = $("pageContent");
-
-  if (page === "home") {
-    content.innerHTML = `
-      <div class="welcome">
-        <h1>Welcome, ${escapeHTML(userSettings.userName)}!</h1>
-        <p>Your personal AI workspace is ready.</p>
-      </div>
-
-      <div class="grid">
-        ${feature("✧", "AI Chat", "Talk with your assistant.", "chat")}
-        ${feature("⌘", "Coding Assistant", "Programming help.", "coding")}
-        ${feature("◈", "AI Agents", "Manage AI agents.", "agents")}
-        ${feature("▤", "Files", "Workspace files.", "files")}
-        ${feature("✳", "Skills", "Assistant skills.", "skills")}
-        ${feature("⚙", "Settings", "Configure your assistant.", "settings")}
-      </div>
-    `;
-
-  } else if (page === "chat") {
-    if (!currentChatId || !getCurrentChat()) {
-      if (conversations.length > 0) {
-        currentChatId = conversations[0].id;
-      } else {
-        createNewChat();
-        return;
-      }
-    }
-
-    renderChat();
-
-  } else if (page === "history") {
-    renderHistory();
-
-  } else if (page === "settings") {
-    content.innerHTML = `
-      <div class="placeholder">
-        <h2>Assistant Settings</h2>
-        <p>Your Name: ${escapeHTML(userSettings.userName)}</p>
-        <p>Assistant: ${escapeHTML(userSettings.assistantName)}</p>
-        <p>Language: ${escapeHTML(userSettings.language)}</p>
-        <p>Style: ${escapeHTML(userSettings.responseStyle)}</p>
-        <p>Personality: ${escapeHTML(userSettings.personality)}</p>
-        <button class="btn" id="editSetup">Edit Setup</button>
-      </div>
-    `;
-
-    $("editSetup").onclick = () => {
-      setupStep = 1;
-      showScreen("setupScreen");
-      renderSetup();
-    };
-
+  if (role === "assistant") {
+    body.innerHTML = safeMarkdown(text);
   } else {
-    content.innerHTML = `
-      <div class="placeholder">
-        <h2>${escapeHTML(titles[page] || "Workspace")}</h2>
-        <p>This feature will be added in a future update.</p>
-      </div>
-    `;
-  }
-
-  $("sidebar").classList.remove("open");
-}
-
-/* FEATURE CARDS */
-
-function feature(icon, title, description, page) {
-  return `
-    <div class="feature-card" style="cursor:pointer"
-      onclick="openPage('${page}')">
-      <div class="emoji">${icon}</div>
-      <h3>${escapeHTML(title)}</h3>
-      <p>${escapeHTML(description)}</p>
-    </div>
-  `;
-}
-
-/* SECURITY: ESCAPE HTML */
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-/* NAVIGATION BUTTONS */
-
-function initializeNavigation() {
-  document.querySelectorAll(".nav-btn[data-page]")
-    .forEach(button => {
-      button.addEventListener("click", () => {
-        openPage(button.dataset.page);
-      });
-    });
-
-  $("menuButton").onclick = () => {
-    $("sidebar").classList.toggle("open");
-  };
-
-  $("newChatTop").onclick = createNewChat;
-
-  $("logoutButton").onclick = () => {
-    apiKey = "";
-    $("apiKey").value = "";
-
-    setStatus("loginStatus", "Logged out.");
-    $("continueLogin").classList.add("hidden");
-
-    showScreen("loginScreen");
-  };
-}
-
-/* START APPLICATION */
-
-function initializeAgent01() {
-  loadSettings();
-  loadConversations();
-
-  initializeLogin();
-  initializeSetup();
-  initializeNavigation();
-
-  showScreen("loginScreen");
-
-  console.log("My Cloud AI Assistant ready.");
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded",
-    initializeAgent01
-  );
-} else {
-  initializeAgent01();
-}
+ 
