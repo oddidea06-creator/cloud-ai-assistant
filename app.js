@@ -5,7 +5,100 @@
    STEP 1 — CHATBOT CORE
    CONFIG + STATE + STORAGE + BASIC CHAT
 ===================================================== */
+/* LOGIN API KEY BUTTON FIX */
 
+document.addEventListener('DOMContentLoaded', function () {
+
+    const keyInput = document.getElementById('apiKey');
+    const toggleButton = document.getElementById('toggleKey');
+    const testButton = document.getElementById('testKey');
+    const status = document.getElementById('loginStatus');
+
+    // SHOW / HIDE API KEY
+    if (toggleButton && keyInput) {
+
+        toggleButton.addEventListener('click', function (event) {
+
+            event.preventDefault();
+
+            const hidden = keyInput.type === 'password';
+
+            keyInput.type = hidden ? 'text' : 'password';
+
+            toggleButton.textContent = hidden ? 'Hide' : 'Show';
+
+        });
+
+    }
+
+    // TEST API CONNECTION
+    if (testButton) {
+
+        testButton.addEventListener('click', async function (event) {
+
+            event.preventDefault();
+
+            const key = keyInput?.value.trim();
+
+            if (!key) {
+
+                if (status) status.textContent = 'Please enter your API key.';
+
+                return;
+            }
+
+            if (typeof step3TestConnection !== 'function') {
+
+                if (status) status.textContent = 'Gemini test function is missing.';
+
+                return;
+            }
+
+            testButton.disabled = true;
+
+            if (status) status.textContent = 'Testing connection...';
+
+            try {
+
+                STATE.apiKey = key;
+
+                if (typeof saveApiKey === 'function') {
+                    saveApiKey(key);
+                }
+
+                const result = await step3TestConnection();
+
+                if (result === false || result?.success === false) {
+
+                    throw new Error(
+                        result?.error || result?.message || 'Connection failed.'
+                    );
+
+                }
+
+                if (status) {
+                    status.textContent = 'Connection successful!';
+                }
+
+            } catch (error) {
+
+                if (status) {
+                    status.textContent = 'Error: ' + error.message;
+                }
+
+                console.error('API Test Error:', error);
+
+            } finally {
+
+                testButton.disabled = false;
+
+            }
+
+        });
+
+    }
+
+});
 
 /* =====================================================
    1. APPLICATION CONFIGURATION
