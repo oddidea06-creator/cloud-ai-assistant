@@ -849,4 +849,373 @@ function addMessageToScreen(role, text) {
   if (role === "assistant") {
     body.innerHTML = safeMarkdown(text);
   } else {
- 
+     body.textContent = text;
+  }
+
+  message.appendChild(sender);
+  message.appendChild(body);
+
+  container.appendChild(message);
+  container.scrollTop = container.scrollHeight;
+}
+
+/* ================= SEND CHAT MESSAGE ================= */
+
+async function sendChatMessage() {
+  if (isSending) return;
+
+  const input = $("chatInput");
+  const button = $("sendMessage");
+
+  if (!input || !button) return;
+
+  const message = input.value.trim();
+  if (!message) return;
+
+  const chat = getCurrentChat();
+  if (!chat) return;
+
+  if (!apiKey) {
+    alert("Please connect your Gemini API key.");
+    showScreen("loginScreen");
+    return;
+  }
+
+  isSending = true;
+  input.disabled = true;
+  button.disabled = true;
+  button.textContent = "Thinking...";
+
+  chat.messages.push({
+    role: "user",
+    text: message,
+    time: new Date().toISOString()
+  });
+
+  updateChatTitle(chat, message);
+  saveConversations();
+  addMessageToScreen("user", message);
+
+  const typing = document.createElement("div");
+  typing.id = "assistantTyping";
+  typing.className = "chat-message assistant";
+  typing.textContent = "Thinking...";
+  $("chatMessages").appendChild(typing);
+
+  try {
+    const result = await callGemini(
+      message,
+      chat.interactionId
+    );
+
+    chat.interactionId = result.interactionId;
+
+    chat.messages.push({
+      role: "assistant",
+      text: result.answer,
+      time: new Date().toISOString()
+    });
+
+    saveConversations();
+
+    typing.remove();
+    addMessageToScreen("assistant", result.answer);
+
+  } catch (error) {
+    typing.remove();
+
+    const errorMessage = "Error: " + error.message;
+
+    chat.messages.push({
+      role: "assistant",
+      text: errorMessage,
+      time: new Date().toISOString()
+    });
+
+    saveConversations();
+    addMessageToScreen("assistant", errorMessage);
+
+  } finally {
+    isSending = false;
+    input.disabled = false;
+    button.disabled = false;
+    button.textContent = "Send";
+    input.focus();
+  }
+}
+
+/* ================= CHAT HISTORY ================= */
+
+function renderHistory() {
+  const content = $("pageContent");
+  if (!content) return;
+
+  content.innerHTML = `
+    <div class="placeholder">
+      <h2>Chat History</h2>
+      <button class="btn" id="historyNewChat">
+        + New Chat
+      </button>
+      <div id="historyList"></div>
+    </div>
+  `;
+
+  $("historyNewChat").onclick = createNewChat;
+
+  const list = $("historyList");
+
+  if (!conversations.length) {
+    list.innerHTML = "<p>No conversations yet.</p>";
+    return;
+  }
+
+  conversations.forEach(chat => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+
+    const title = document.createElement("strong");
+    title.textContent = chat.title;
+
+    const details = document.createElement("p");
+    details.textContent =
+      (chat.messages || []).length + " messages";
+
+    item.appendChild(title);
+    item.appendChild(details);
+
+    item.onclick = () => {
+      currentChatId = chat.id;
+      openPage("chat");
+    };
+
+    list.appendChild(item);
+  });
+}
+
+/* ================= HOME FEATURES ================= */
+
+function feature(icon, title, description, page) {
+  return `
+    <div class="feature-card"
+         role="button"
+         tabindex="0"
+         onclick="openPage('${page}')">
+      <div class="emoji">${icon}</div>
+      <h3>${escapeHTML(title)}</h3>
+      <p>${escapeHTML(description)}</p>
+    </div>
+  `;
+}
+
+/* ================= PAGE NAVIGATION ================= */
+
+function openPage(page) {
+  currentPage = page;
+
+  const titles = {
+    home: "Home",
+    chat: "AI Chat",
+    coding: "Coding Assistant",
+    agents: "AI Agents",
+    skills: "Skills",
+    files: "Files",
+    history: "Chat History",
+    settings: "Settings"
+  };
+
+  if ($("pageTitle")) {
+    $("pageTitle").textContent = titles[page] || "Home";
+  }
+
+  document.querySelectorAll(".nav-btn[data-page]")
+    .forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.page === page
+      );
+    });
+
+  const content = $("pageContent");
+  if (!content) return;
+
+  if (page === "home") {
+    content.innerHTML = `
+      <div class="welcome">
+        <h1>Welcome to My 2D World</h1>
+        <p>Your personal AI workspace is ready.</p>
+        <button class="btn" id="homeNewChat">
+          Start New Chat
+        </button>
+      </div>
+
+      <div class="grid">
+        ${feature("✧", "AI Chat", "Talk with your AI assistant.", "chat")}
+        ${feature("⌘", "Coding Assistant", "Get programming help.", "coding")}
+        ${feature("◈", "AI Agents", "Explore agent workspace.", "agents")}
+        ${feature("✳", "Skills", "Assistant capabilities.", "skills")}
+        ${feature("▤", "Files", "File workspace.", "files")}
+        ${feature("◷", "Chat History", "Open past conversations.", "history")}
+      </div>
+    `;
+
+    $("homeNewChat").onclick = createNewChat;
+
+  } else if (page === "chat") {
+    if (!currentChatId || !getCurrentChat()) {
+      createNewChat();
+      return;
+    }
+    renderChat();
+
+  } else if (page === "history") {
+    renderHistory();
+
+  } else if (page === "coding") {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>Coding Assistant</h2>
+        <p>Ask the AI to write or explain code.</p>
+        <button class="btn" id="codingChat">
+          Start Coding Chat
+        </button>
+      </div>
+    `;
+    $("codingChat").onclick = createNewChat;
+
+  } else if (page === "agents") {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>AI Agents</h2>
+        <p>Planner — breaks tasks into steps.</p>
+        <p>Researcher — helps analyze information.</p>
+        <p>Writer — creates scripts and content.</p>
+        <p>Reviewer — checks work for mistakes.</p>
+        <p class="small">
+          These are assistant roles. Real autonomous
+          tools require a secure backend and tool execution.
+        </p>
+      </div>
+    `;
+
+  } else if (page === "skills") {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>Skills</h2>
+        <p>Reasoning, planning, writing and coding assistance.</p>
+      </div>
+    `;
+
+  } else if (page === "files") {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>Files</h2>
+        <p>File upload and processing are not connected yet.</p>
+      </div>
+    `;
+
+  } else if (page === "settings") {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>Settings</h2>
+        <p>Name: ${escapeHTML(userSettings.userName)}</p>
+        <p>Assistant: ${escapeHTML(userSettings.assistantName)}</p>
+        <p>Language: ${escapeHTML(userSettings.language)}</p>
+        <p>Memory: ${userSettings.memoryEnabled ? "Enabled" : "Disabled"}</p>
+
+        <button class="btn" id="settingsEdit">
+          Edit Setup
+        </button>
+
+        <button class="btn secondary-btn" id="settingsMemory">
+          Clear Memory
+        </button>
+      </div>
+    `;
+
+    $("settingsEdit").onclick = () => {
+      setupStep = 1;
+      showScreen("setupScreen");
+      renderSetup();
+    };
+
+    $("settingsMemory").onclick = () => {
+      if (confirm("Clear saved memory?")) {
+        longTermMemory = [];
+        saveMemory();
+        openPage("settings");
+      }
+    };
+
+  } else {
+    content.innerHTML = `
+      <div class="placeholder">
+        <h2>Page not found</h2>
+      </div>
+    `;
+  }
+
+  if ($("sidebar")) {
+    $("sidebar").classList.remove("open");
+  }
+}
+
+/* ================= NAVIGATION BUTTONS ================= */
+
+function initializeNavigation() {
+  document.querySelectorAll(".nav-btn[data-page]")
+    .forEach(button => {
+      button.addEventListener("click", () => {
+        openPage(button.dataset.page);
+      });
+    });
+
+  if ($("menuButton")) {
+    $("menuButton").onclick = () => {
+      $("sidebar").classList.toggle("open");
+    };
+  }
+
+  if ($("newChatTop")) {
+    $("newChatTop").onclick = createNewChat;
+  }
+
+  if ($("logoutButton")) {
+    $("logoutButton").onclick = () => {
+      apiKey = "";
+      if ($("apiKey")) $("apiKey").value = "";
+
+      if ($("continueLogin")) {
+        $("continueLogin").classList.add("hidden");
+      }
+
+      showScreen("loginScreen");
+    };
+  }
+}
+
+/* ================= APPLICATION START ================= */
+
+function initializeAgent01() {
+  loadSettings();
+  loadConversations();
+  loadMemory();
+
+  initializeLogin();
+  initializeSetup();
+  initializeNavigation();
+
+  showScreen("loginScreen");
+
+  console.log(
+    "My 2D World AI Assistant is ready."
+  );
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeAgent01
+  );
+} else {
+  initializeAgent01();
+}
