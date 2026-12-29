@@ -737,4 +737,443 @@ function saveCurrentStep() {
   }
 
   if (setupStep === 3) {
-    userSettings.personality = $('personal
+    userSettings.personality = $('personal    userSettings.personality = $('personalityInput').value;
+    userSettings.memoryEnabled = $('memoryInput').value === 'true';
+    userSettings.webSearchEnabled = $('webSearchInput').value === 'true';
+  }
+
+  saveSettings();
+}
+
+function initializeSetup() {
+  const next = $('setupNext');
+  const back = $('setupBack');
+
+  if (next) {
+    next.onclick = () => {
+      try {
+        saveCurrentStep();
+
+        if (setupStep < 4) {
+          setupStep += 1;
+          renderSetup();
+          return;
+        }
+
+        saveSettings();
+        saveConversations();
+        saveMemory();
+
+        showScreen('appScreen');
+        currentPage = 'chat';
+        renderChatPage();
+      } catch (error) {
+        setStatus('setupStatus', error.message, 'bad');
+      }
+    };
+  }
+
+  if (back) {
+    back.onclick = () => {
+      if (setupStep > 1) {
+        setupStep -= 1;
+        renderSetup();
+      }
+    };
+  }
+}
+
+/* --------------------------- CHAT MANAGEMENT --------------------------- */
+
+function createNewChat() {
+  const chat = {
+    id: makeId('chat'),
+    title: 'New Chat',
+    messages: [],
+    interactionId: null,
+    createdAt: nowISO(),
+    updatedAt: nowISO()
+  };
+
+  conversations.unshift(chat);
+  currentChatId = chat.id;
+
+  saveConversations();
+  renderChatPage();
+
+  return chat;
+}
+
+function selectChat(chatId) {
+  const chat = conversations.find(item => item.id === chatId);
+  if (!chat) return;
+
+  currentChatId = chat.id;
+  renderChatPage();
+}
+
+function deleteChat(chatId) {
+  const chat = conversations.find(item => item.id === chatId);
+  if (!chat) return;
+
+  if (!confirm(`Delete "${chat.title}"? This cannot be undone.`)) {
+    return;
+  }
+
+  conversations = conversations.filter(item => item.id !== chatId);
+
+  if (currentChatId === chatId) {
+    currentChatId = conversations[0]?.id || null;
+  }
+
+  saveConversations();
+  renderChatPage();
+}
+
+function addMessage(role, text, extra = {}) {
+  const chat = getCurrentChat();
+  if (!chat) return null;
+
+  const message = {
+    id: makeId('message'),
+    role,
+    text: String(text || ''),
+    createdAt: nowISO(),
+    ...extra
+  };
+
+  chat.messages.push(message);
+  chat.messages = chat.messages.slice(-CONFIG.maxMessagesPerChat);
+  chat.updatedAt = nowISO();
+
+  saveConversations();
+  return message;
+}
+
+/* --------------------------- CHAT UI --------------------------- */
+
+function renderChatPage() {
+  const container = $('pageContent');
+  if (!container) return;
+
+  let chat = getCurrentChat();
+
+  if (!chat) {
+    chat = createNewChat();
+    return;
+  }
+
+  container.innerHTML = `
+    <section class="chat-layout">
+      <aside class="chat-history">
+        <div class="chat-history-header">
+          <strong>Chat History</strong>
+          <button id="newChatButton" type="button">+ New Chat</button>
+        </div>
+        <div class="chat-history-list">
+          ${conversations.map(item => `
+            <div class="history-item ${item.id === currentChatId ? 'active' : ''}">
+              <button class="history-select" data-chat-id="${escapeHTML(item.id)}">
+                ${escapeHTML(item.title)}
+              </button>
+              <button class="history-delete" data-delete-chat="${escapeHTML(item.id)}" aria-label="Delete chat">×</button>
+            </div>
+          `).join('')}
+        </div>
+      </aside>
+
+      <section class="chat-main">
+        <div class="chat-topbar">
+          <strong>${escapeHTML(chat.title)}</strong>
+          <span class="chat-indicator">My 2D World</span>
+        </div>
+
+        <div id="messageList" class="message-list">
+          ${chat.messages.length
+            ? chat.messages.map(renderMessage).join('')
+            : `<div class="chat-welcome">
+                <h2>Hello${userSettings.userName ? ', ' + escapeHTML(userSettings.userName) : ''}!</h2>
+                <p>What would you like to work on today?</p>
+              </div>`
+          }
+        </div>
+
+        <form id="chatForm" class="chat-composer">
+          <textarea id="chatInput" rows="1" placeholder="Message My 2D World..." required></textarea>
+          <button id="sendButton" type="submit">Send</button>
+          <button id="stopButton" type="button" hidden>Stop</button>
+        </form>
+
+        <div class="chat-footnote">AI can make mistakes. Verify important information.</div>
+      </section>
+    </section>
+  `;
+
+  $('newChatButton')?.addEventListener('click', createNewChat);
+
+  container.querySelectorAll('[data-chat-id]').forEach(button => {
+    button.addEventListener('click', () => {
+      selectChat(button.dataset.chatId);
+    });
+  });
+
+  container.querySelectorAll('[data-delete-chat]').forEach(button => {
+    button.addEventListener('click', () => {
+      deleteChat(button.dataset.deleteChat);
+    });
+  });
+
+  $('chatForm')?.addEventListener('submit', handleChatSubmit);
+  $('stopButton')?.addEventListener('click', stopGeneration);
+
+  scrollMessagesToBottom();
+}
+
+function renderMessage(message) {
+  const role = message.role === 'assistant' ? 'assistant' : 'user';
+
+  return `
+    <article class="message ${role}">
+      <div class="message-avatar">${role === 'assistant' ? 'AI' : 'You'}</div>
+      <div class="message-body">
+        <div class="message-content">${safeMarkdown(message.text)}</div>
+        <div class="message-time">${escapeHTML(
+          new Date(message.createdAt || nowISO()).toLocaleTimeString('en-PK', {
+            hour: '2-digit',
+            minute: '2-digit'
+          })
+        )}</div>
+      </div>
+    </article>
+  `;
+}
+
+function scrollMessagesToBottom() {
+  const list = $('messageList');
+  if (list) list.scrollTop = list.scrollHeight;
+}
+
+function setGeneratingState(active) {
+  isSending = active;
+
+  const send = $('sendButton');
+  const stop = $('stopButton');
+  const input = $('chatInput');
+
+  if (send) send.disabled = active;
+  if (stop) stop.hidden = !active;
+  if (input) input.disabled = active;
+}
+
+function showTypingIndicator() {
+  const list = $('messageList');
+  if (!list) return;
+
+  const old = $('typingIndicator');
+  if (old) old.remove();
+
+  const indicator = document.createElement('div');
+  indicator.id = 'typingIndicator';
+  indicator.className = 'typing-indicator';
+  indicator.textContent = 'My 2D World is thinking…';
+
+  list.appendChild(indicator);
+  scrollMessagesToBottom();
+}
+
+function removeTypingIndicator() {
+  $('typingIndicator')?.remove();
+}
+
+/* --------------------------- SEND AND RECEIVE --------------------------- */
+
+async function handleChatSubmit(event) {
+  event.preventDefault();
+
+  if (isSending) return;
+
+  const input = $('chatInput');
+  const message = input?.value.trim();
+
+  if (!message) return;
+
+  const memoryResponse = handleMemoryCommand(message);
+
+  if (memoryResponse) {
+    if (!getCurrentChat()) createNewChat();
+
+    addMessage('user', message);
+    addMessage('assistant', memoryResponse);
+    renderChatPage();
+    return;
+  }
+
+  if (!getCurrentChat()) createNewChat();
+
+  const chat = getCurrentChat();
+
+  updateChatTitle(chat, message);
+  addMessage('user', message);
+
+  const previousId = chat.interactionId;
+
+  input.value = '';
+  setGeneratingState(true);
+  showTypingIndicator();
+
+  try {
+    abortController = new AbortController();
+
+    const result = await requestGeminiWithAbort(
+      message,
+      previousId,
+      abortController.signal
+    );
+
+    chat.interactionId = result.interactionId || chat.interactionId;
+
+    addMessage('assistant', result.answer, {
+      searched: result.searched
+    });
+
+    saveConversations();
+
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      addMessage('assistant', 'Response generation was stopped.');
+    } else {
+      addMessage(
+        'assistant',
+        `Sorry, an error occurred: ${error.message}`
+      );
+    }
+
+  } finally {
+    abortController = null;
+    removeTypingIndicator();
+    setGeneratingState(false);
+    renderChatPage();
+  }
+}
+
+async function requestGeminiWithAbort(message, previousId, signal) {
+  const key = apiKey;
+
+  if (!key) {
+    throw new Error('API key is missing. Please reconnect your Gemini key.');
+  }
+
+  const body = {
+    model: CONFIG.model,
+    store: true,
+    system_instruction: getAssistantInstructions(message),
+    input: message,
+    tools: userSettings.webSearchEnabled
+      ? [{ type: 'google_search' }]
+      : []
+  };
+
+  if (previousId) {
+    body.previous_interaction_id = previousId;
+  }
+
+  const response = await fetch(CONFIG.apiURL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key
+    },
+    body: JSON.stringify(body),
+    signal
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error?.message || `Gemini error: ${response.status}`
+    );
+  }
+
+  const result = extractInteraction(data);
+
+  if (!result.text) {
+    throw new Error('The AI returned an empty response.');
+  }
+
+  return {
+    answer: appendSourceLinks(result.text, result.annotations),
+    interactionId: data.id || previousId,
+    searched: (data.steps || []).some(
+      step => step.type === 'google_search_call'
+    )
+  };
+}
+
+function stopGeneration() {
+  if (abortController) {
+    abortController.abort();
+  }
+}
+
+/* --------------------------- CHAT NAVIGATION --------------------------- */
+
+function initializeChatNavigation() {
+  const newChat = $('newChatTop');
+
+  if (newChat) {
+    newChat.onclick = createNewChat;
+  }
+
+  const menu = $('menuButton');
+  const sidebar = $('sidebar');
+
+  if (menu && sidebar) {
+    menu.onclick = () => sidebar.classList.toggle('open');
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      const page = button.dataset.page;
+
+      if (page !== 'chat' && page !== 'home') return;
+
+      currentPage = page;
+      document.querySelectorAll('.nav-btn').forEach(item => {
+        item.classList.toggle('active', item === button);
+      });
+
+      renderChatPage();
+
+      if (sidebar) sidebar.classList.remove('open');
+    });
+  });
+}
+
+/* --------------------------- APPLICATION START --------------------------- */
+
+function initializeApplication() {
+  loadSettings();
+  loadConversations();
+  loadMemory();
+
+  initializeLogin();
+  initializeSetup();
+  initializeChatNavigation();
+
+  if (conversations.length) {
+    currentChatId = conversations[0].id;
+  }
+
+  const savedKey = safeRead('my_ai_api_key', '');
+
+  if (typeof savedKey === 'string' && savedKey) {
+    apiKey = savedKey;
+    showScreen('appScreen');
+    renderChatPage();
+  } else {
+    showScreen('loginScreen');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initializeApplication);
